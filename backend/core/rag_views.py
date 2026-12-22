@@ -31,7 +31,10 @@ from .policy import tenant
 
 def validated_question(data):
     try:
-        return AskRequest.model_validate(data)
+        body = AskRequest.model_validate(data)
+        if "top_k" not in body.model_fields_set:
+            body.top_k = settings.TOP_K
+        return body
     except ContractError as exc:
         raise ValidationError(
             "Provide a question of 3–2000 characters and top_k between 1 and 10. No tenant override is allowed."

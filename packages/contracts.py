@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class AskRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     question: str = Field(min_length=3, max_length=2000)
     document_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=100)
     top_k: int = Field(default=5, ge=1, le=10)

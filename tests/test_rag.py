@@ -372,3 +372,26 @@ def test_answer_requires_current_verifiable_evidence(client, indexed, org, probl
     assert response.json()["insufficient_evidence"]
     assert response.json()["citations"] == []
     assert client.get("/api/v1/questions/").json()[0]["answer"] == ABSTENTION
+
+
+@pytest.mark.parametrize("route", ["ask", "search"])
+def test_public_retrieval_defaults_and_overrides(client, org, settings, route):
+    settings.TOP_K = 3
+    endpoint = f"/api/v1/{route}/"
+    with patch("backend.core.rag_views.internal_call") as service:
+        service.return_value = (
+            answer_question(org.pk, "annual leave").model_dump()
+            if route == "ask"
+            else {"results": [], "degraded": False}
+        )
+        for invalid in ({"question": "   "}, {"question": "leave", "top_k": 11}):
+            assert client.post(endpoint, invalid, format="json").status_code == 400
+        service.assert_not_called()
+        for fields, expected in [({}, 3), ({"top_k": 9}, 9)]:
+            response = client.post(
+                endpoint, {"question": " annual leave ", **fields}, format="json"
+            )
+            assert response.status_code == (201 if route == "ask" else 200)
+            body = service.call_args.args[-1]
+            assert body.top_k == expected
+            assert body.question == "annual leave"
