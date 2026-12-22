@@ -3,11 +3,12 @@ from unittest.mock import patch
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
 from docx import Document as DocxDocument
 from reportlab.pdfgen.canvas import Canvas
 
-from backend.core.documents import cleanup
+from backend.core.documents import cleanup, delete_document, delete_organization
 from backend.core.models import (
     Document,
     DocumentChunk,
@@ -31,6 +32,7 @@ def upload_txt(client, content=b"Employees receive 25 days of annual leave.", na
         )
 
 
+@pytest.mark.django_db(transaction=True)
 def test_upload_index_download_delete(client):
     response = upload_txt(client)
     assert response.status_code == 201
@@ -157,15 +159,54 @@ def test_constraint_rejects_duplicate_checksum(client):
         version.save()
 
 
-def test_cleanup_retries_after_filesystem_failure(client):
+@pytest.mark.django_db(transaction=True)
+def test_cleanup_retries_after_filesystem_failure(client, tmp_path):
     result = upload_txt(client)
-    with patch("backend.core.storage.LocalObjectStore.delete", side_effect=OSError):
+    stored = tmp_path / DocumentVersion.objects.get().storage_key
+    with patch("backend.core.storage.LocalObjectStore.delete", side_effect=OSError) as delete:
         assert client.delete(f"/api/v1/documents/{result.json()['id']}/").status_code == 204
-    assert PendingObjectDeletion.objects.count() == 1
+        cleanup()
+        delete.assert_called_once()
+    assert stored.exists()
+    connection.close()
+    pending = PendingObjectDeletion.objects.get()
+    assert pending.next_attempt_at > timezone.now()
+    PendingObjectDeletion.objects.update(next_attempt_at=timezone.now())
     cleanup()
-    assert PendingObjectDeletion.objects.count() == 0
+    assert not stored.exists()
+    assert not PendingObjectDeletion.objects.exists()
 
 
+@pytest.mark.parametrize("whole_workspace", [False, True])
+@pytest.mark.django_db(transaction=True)
+def test_rollback_keeps_source_file(client, org, tmp_path, whole_workspace):
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+    stored = tmp_path / version.storage_key
+    with transaction.atomic():
+        if whole_workspace:
+            delete_organization(org)
+        else:
+            delete_document(version.document)
+        assert PendingObjectDeletion.objects.filter(storage_key=version.storage_key).exists()
+        transaction.set_rollback(True)
+    assert stored.exists()
+    assert DocumentVersion.objects.filter(pk=version.pk).exists()
+    assert not PendingObjectDeletion.objects.exists()
+
+
+def test_cleanup_defers_failed_batch_to_reach_later_keys():
+    PendingObjectDeletion.objects.bulk_create(
+        [PendingObjectDeletion(storage_key=f"key-{i}") for i in range(101)]
+    )
+    with patch("backend.core.storage.LocalObjectStore.delete", side_effect=OSError):
+        cleanup()
+    cleanup()
+    assert PendingObjectDeletion.objects.count() == 100
+    assert not PendingObjectDeletion.objects.filter(storage_key="key-100").exists()
+
+
+@pytest.mark.django_db(transaction=True)
 def test_delete_org_cleans_objects(client, org):
     upload_txt(client)
     assert client.delete(f"/api/v1/organizations/{org.pk}/").status_code == 204

@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 from pgvector.django import VectorField
 
 
@@ -181,3 +182,4 @@ class EvaluationRun(models.Model):
 class PendingObjectDeletion(models.Model):
     storage_key = models.CharField(max_length=200, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)

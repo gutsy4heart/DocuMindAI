@@ -137,7 +137,7 @@ Publishing and paid provider calls require explicit authorization.
 - [x] 103. Protect private download headers — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 104. Bound decompression and parser work — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 105. Protect last owner and membership races — accepted when implemented and verified in the security/reliability checkpoint.
-- [ ] 106. Implement persistent storage cleanup retries — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 106. Implement persistent storage cleanup retries — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 107. Document threats and retention — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 108. Audit all public tenant routes — accepted when implemented and verified in the security/reliability checkpoint.
 

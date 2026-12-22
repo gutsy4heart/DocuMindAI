@@ -1,8 +1,10 @@
 import hashlib
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from packages.processing import validate_bytes
@@ -85,7 +87,7 @@ def delete_document(document):
         for key in document.versions.values_list("storage_key", flat=True):
             PendingObjectDeletion.objects.get_or_create(storage_key=key)
         document.delete()
-    cleanup()
+        transaction.on_commit(cleanup, robust=True)
 
 
 def delete_organization(organization):
@@ -96,13 +98,22 @@ def delete_organization(organization):
         ):
             PendingObjectDeletion.objects.get_or_create(storage_key=key)
         organization.delete()
-    cleanup()
+        transaction.on_commit(cleanup, robust=True)
 
 
 def cleanup():
-    for item in PendingObjectDeletion.objects.order_by("pk")[:100]:
+    # Object keys are unique and deletion is idempotent, including after a crash
+    # between removing the file and acknowledging its durable queue entry.
+    now = timezone.now()
+    pending = PendingObjectDeletion.objects.filter(next_attempt_at__lte=now)
+    store = object_store()
+    for item in pending.order_by("next_attempt_at", "pk")[:100]:
         try:
-            object_store().delete(item.storage_key)
+            store.delete(item.storage_key)
         except OSError:
-            continue
-        item.delete()
+            # Defer failed keys so they cannot monopolize every sweep.
+            PendingObjectDeletion.objects.filter(pk=item.pk).update(
+                next_attempt_at=timezone.now() + timedelta(minutes=1)
+            )
+        else:
+            item.delete()
