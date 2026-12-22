@@ -1,6 +1,8 @@
 import uuid
 
 from django.contrib.auth.models import AbstractUser
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -120,7 +122,10 @@ class DocumentChunk(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["version", "chunk_index"], name="unique_version_chunk")
         ]
-        indexes = [models.Index(fields=["organization", "embedding_fingerprint"])]
+        indexes = [
+            models.Index(fields=["organization", "embedding_fingerprint"]),
+            GinIndex(SearchVector("text", config="english"), name="chunk_text_english_gin"),
+        ]
 
 
 class IngestionJob(models.Model):

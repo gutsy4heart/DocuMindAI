@@ -7,7 +7,7 @@ Publishing and paid provider calls require explicit authorization.
 ## Next verification checkpoint
 
 1. Review the first hosted CI run after an authorized push. The workflow has only been checked locally.
-2. Measure query plans for a larger synthetic corpus and review parser resource limits before increasing upload capacity.
+2. Profile common search terms and concurrent writes before increasing upload capacity. Use make profile-retrieval for the selective-query baseline.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
 4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming and versioned citations.
 5. Re-run the 40 labeled retrieval scenarios with `make eval-demo` after retrieval changes. Business and Enterprise acceptance remains pending.
@@ -149,7 +149,7 @@ Publishing and paid provider calls require explicit authorization.
 - [x] 112. Add browser workflow smoke test — accepted when implemented and verified in the automated tests/evals checkpoint.
 - [x] 113. Create forty synthetic evaluation cases — accepted when implemented and verified in the automated tests/evals checkpoint.
 - [x] 114. Measure offline retrieval and abstention baseline — accepted when implemented and verified in the automated tests/evals checkpoint.
-- [ ] 115. Measure domain coverage and query plans — accepted when implemented and verified in the automated tests/evals checkpoint.
+- [x] 115. Measure domain coverage and query plans — accepted when implemented and verified in the automated tests/evals checkpoint.
 
 ## release/docs
 

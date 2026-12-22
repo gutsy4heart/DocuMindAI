@@ -19,3 +19,8 @@ eval-demo:
 .PHONY: test-worker-recovery
 test-worker-recovery:
 	sh scripts/test_worker_recovery.sh
+
+.PHONY: profile-retrieval
+profile-retrieval:
+	docker compose up -d --wait db
+	uv run --frozen pytest -s evals/profile_retrieval.py

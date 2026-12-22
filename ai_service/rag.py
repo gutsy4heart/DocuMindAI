@@ -35,15 +35,17 @@ def citation(chunk):
 def retrieve(organization_id, question, top_k=5, document_ids=None):
     provider = embedding_provider()
     # Tenant, publication state and provider fingerprint are constrained before ranking.
-    base = active_chunks(organization_id, document_ids).filter(
-        embedding_fingerprint=provider.fingerprint
+    base = (
+        active_chunks(organization_id, document_ids)
+        .defer("embedding")
+        .filter(embedding_fingerprint=provider.fingerprint)
     )
     tokens = sorted(terms(question))[:30]
     if not tokens:
         return [], False
     query = SearchQuery(" | ".join(tokens), search_type="raw", config="english")
     lexical = list(
-        base.annotate(search=SearchVector("text", config="english"))
+        base.alias(search=SearchVector("text", config="english"))
         .filter(search=query)
         .annotate(rank=SearchRank(SearchVector("text", config="english"), query))
         .order_by("-rank", "pk")[:50]
