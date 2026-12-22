@@ -20,11 +20,26 @@ Upload a PDF, DOCX or TXT file through Documents. To add a revision, open the do
 
 The React client accesses Django through Nginx. Django owns memberships, sessions, file versions and questions. Celery indexes files into PostgreSQL with pgvector. The internal FastAPI service retrieves evidence using signed workspace context. The local profile uses Redis and a Docker volume for files.
 
-The default is `AI_MODE=demo`. To enable the OpenAI adapter intentionally, copy `.env.example` to `.env`, set `AI_MODE=real`, configure `OPENAI_API_KEY` locally and recreate services. Real mode sends document text to the configured provider for embeddings and selected evidence for generation. Use a fresh workspace and upload files in that mode. Retrieval requires the same embedding fingerprint as ingestion.
+The default is `AI_MODE=demo`. To enable the OpenAI adapter intentionally, copy `.env.example` to `.env`, set `AI_MODE=real`, configure `OPENAI_API_KEY` locally and recreate services. Real mode sends document text to the configured provider for embeddings and selected evidence for generation. Retrieval requires the same embedding fingerprint as ingestion.
+
+## Refresh embeddings after a provider or model change
+
+Run this from a trusted operator shell with the UUID of the organization and the numeric ID of an active owner or editor. The command checks the specified account's membership. Shell access is privileged.
+
+```sh
+docker compose exec -T backend python backend/manage.py reindex \
+  --organization "$ORG_UUID" --user-id "$USER_ID" --dry-run
+```
+
+The preview lists active ready versions whose embedding fingerprint differs from the configured provider. Add `--document "$DOCUMENT_UUID"` to limit the selection or `--force` to include matching fingerprints. Remove `--dry-run` to run synchronously. In real mode this sends passage text to the embedding provider and can incur charges.
+
+Each version commits independently. The command checks the retained file checksum and passage boundaries, then updates vectors in place to preserve citation links. It stops on the first failure. Resolve the error and rerun to skip completed versions. A change in chunk boundaries requires a separate migration.
 
 ## Validation and release status
 
 Run `make test` with uv and Python 3.12 available. Run `npm ci && npm run build` inside `frontend/` to type-check and build the UI. See PROGRESS.md for measured results. Core is under development. Version comparison, deadline reminders, billing, enterprise evaluations and database row-level security are outstanding.
+
+Run `make test-worker-recovery` with Docker Compose supporting `!reset`. The check creates a separate project with disposable volumes, kills a solo Celery worker before publication, advances the job age and invokes the recovery sweep. It verifies the second attempt publishes exactly one chunk and then removes the test project.
 
 ![Demo answer with a source link to the second agreement revision](docs/screenshots/demo-answer.png)
 

@@ -15,3 +15,7 @@ test:
 eval-demo:
 	docker compose up -d --wait db redis
 	WRITE_EVAL_REPORT=1 uv run --frozen pytest tests/test_eval_demo.py
+
+.PHONY: test-worker-recovery
+test-worker-recovery:
+	sh scripts/test_worker_recovery.sh

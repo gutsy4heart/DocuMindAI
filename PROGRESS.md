@@ -60,3 +60,29 @@ Reproduced a 502 from the gateway after recreating the backend while leaving Ngi
 Configured Nginx to resolve the backend service through Docker DNS as its address changes.
 After rebuilding the gateway, nginx -t passed. Recreated the backend with the gateway running
 and repeated the Chromium scenario successfully (1 passed in 2.2 seconds).
+
+## Ingestion recovery and concurrent uploads
+
+The worker records the attempt and PROCESSING state in one transaction. Database connection
+errors leave the last committed state intact for recovery. The scheduler checks advisory locks
+in one query and skips active workers without resetting their jobs' timestamps.
+
+PostgreSQL tests cover simultaneous duplicate uploads, an injected database error during
+publication, concurrent recovery sweeps and duplicate deliveries, and a batch containing both
+a locked and an abandoned job. These tests use separate database connections and mock broker
+dispatch. They do not terminate a running Celery process.
+
+Verification passed with 61 Python tests, Ruff, shared-package mypy and two Playwright demo
+scenarios covering versioned citations, named collections and streamed answers.
+
+## Reindexing and worker termination
+
+Implemented item 066. The management command refreshes embeddings on active ready versions
+without replacing cited chunks. Tests cover scope, permissions, source changes, provider
+failure, version races, rollback, preview and repeat runs. The demo preview with force selected
+three active versions. Python verification passed with 69 tests. Ruff and package mypy passed.
+
+The isolated Compose recovery check passed with real PostgreSQL, Redis and a solo Celery
+worker killed by SIGKILL at 40% progress. The check backdates the job and calls the sweep
+directly. The replacement worker published one chunk on attempt two. This verifies recovery
+after process loss independently of the Beat timer and Redis visibility timeout.

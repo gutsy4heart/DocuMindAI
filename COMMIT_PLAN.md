@@ -79,7 +79,7 @@ These are acceptance work items, not completed commits. A cohesive implementatio
 - [x] 063. Handle transient failures with backoff — accepted when implemented and verified in the ingestion checkpoint.
 - [x] 064. Record terminal failures safely — accepted when implemented and verified in the ingestion checkpoint.
 - [x] 065. Recover stale jobs after worker loss — accepted when implemented and verified in the ingestion checkpoint.
-- [ ] 066. Add reindex management command — accepted when implemented and verified in the ingestion checkpoint.
+- [x] 066. Add reindex management command — accepted when implemented and verified in the ingestion checkpoint.
 
 ## RAG
 

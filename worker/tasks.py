@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from billiard.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import InterfaceError, OperationalError, connection, transaction
 from django.utils import timezone
 from openai import APIConnectionError, APITimeoutError, InternalServerError, RateLimitError
 
@@ -36,16 +36,20 @@ def embedding_provider():
     return DemoEmbedding()
 
 
-def may_index(version, job, *, lock=False):
+def can_index(organization_id, user_id, *, lock=False):
     members = Membership.objects.filter(
-        organization_id=version.organization_id,
-        user_id=job.requested_by_id,
+        organization_id=organization_id,
+        user_id=user_id,
         user__is_active=True,
         role__in=["owner", "editor"],
     )
     if lock:
         members = members.select_for_update()
-    if members.exists():
+    return members.exists()
+
+
+def may_index(version, job, *, lock=False):
+    if can_index(version.organization_id, job.requested_by_id, lock=lock):
         return True
     DocumentVersion.objects.filter(pk=version.pk).update(
         status="FAILED", error="Indexing permission expired. An editor can retry this version."
@@ -53,12 +57,14 @@ def may_index(version, job, *, lock=False):
     return False
 
 
+def ingestion_lock_id(version_id):
+    return int.from_bytes(hashlib.sha256(str(version_id).encode()).digest()[:8], "big", signed=True)
+
+
 @contextmanager
 def ingestion_lock(version_id):
     # Session advisory lock survives short state transactions; duplicates return without doing work.
-    lock_id = int.from_bytes(
-        hashlib.sha256(str(version_id).encode()).digest()[:8], "big", signed=True
-    )
+    lock_id = ingestion_lock_id(version_id)
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_try_advisory_lock(%s)", [lock_id])
         acquired = cursor.fetchone()[0]
@@ -76,6 +82,17 @@ def process(version_id):
             index_version(version_id)
 
 
+def read_passages(version):
+    data = object_store().read(version.storage_key)
+    if hashlib.sha256(data).hexdigest() != version.checksum:
+        raise ValueError("Stored file checksum mismatch.")
+    return chunk(
+        parse(data, version.filename.rsplit(".", 1)[-1].lower(), settings.MAX_EXTRACTED_CHARS),
+        settings.CHUNK_SIZE,
+        settings.CHUNK_OVERLAP,
+    )
+
+
 def index_version(version_id):
     version = DocumentVersion.objects.filter(pk=version_id).first()
     if version is None or version.status == "READY":
@@ -90,14 +107,10 @@ def index_version(version_id):
         return
     job.attempts += 1
     job.progress = 10
-    job.save()
-    DocumentVersion.objects.filter(pk=version_id).update(status="PROCESSING", error="")
-    data = object_store().read(version.storage_key)
-    passages = chunk(
-        parse(data, version.filename.rsplit(".", 1)[-1].lower(), settings.MAX_EXTRACTED_CHARS),
-        settings.CHUNK_SIZE,
-        settings.CHUNK_OVERLAP,
-    )
+    with transaction.atomic():
+        job.save(update_fields=["attempts", "progress", "updated_at"])
+        DocumentVersion.objects.filter(pk=version_id).update(status="PROCESSING", error="")
+    passages = read_passages(version)
     IngestionJob.objects.filter(pk=job.pk).update(progress=40, updated_at=timezone.now())
     provider = embedding_provider()
     vectors = provider.embed([p.text for p in passages])
@@ -151,6 +164,9 @@ def ingest(self, version_id):
 def run_attempt(task, version_id):
     try:
         index_version(version_id)
+    except (OperationalError, InterfaceError):
+        # The commit outcome may be unknown. Leave durable state for the recovery sweep.
+        raise
     except TRANSIENT as exc:
         job = IngestionJob.objects.filter(version_id=version_id).first()
         if job and job.attempts < 4:
@@ -186,10 +202,22 @@ def recover_jobs():
             .filter(version__status__in=["QUEUED", "PROCESSING", "UPLOADED"], updated_at__lt=stale)
             .order_by("updated_at", "pk")[:100]
         )
-        IngestionJob.objects.filter(pk__in=[job.pk for job in jobs]).update(
+        # Never wait for a worker while holding its job row. Transaction locks are
+        # released before the on_commit callbacks enqueue the next attempt.
+        if not jobs:
+            return
+        keys = [ingestion_lock_id(job.version_id) for job in jobs]
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT k FROM unnest(%s::bigint[]) AS locks(k) WHERE pg_try_advisory_xact_lock(k)",
+                [keys],
+            )
+            acquired = {row[0] for row in cursor.fetchall()}
+        recoverable = [job for job, key in zip(jobs, keys, strict=True) if key in acquired]
+        IngestionJob.objects.filter(pk__in=[job.pk for job in recoverable]).update(
             updated_at=timezone.now()
         )
-        for job in jobs:
+        for job in recoverable:
             transaction.on_commit(lambda version_id=job.version_id: dispatch(version_id))
 
 
