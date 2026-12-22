@@ -97,3 +97,27 @@ def test_recovery_skips_live_worker_until_lock_released(client):
         dispatch.reset_mock()
         recover_jobs()
         dispatch.assert_called_once_with(version.pk)
+
+
+@pytest.mark.parametrize("redelivered", [True, False])
+def test_only_broker_redelivery_defers_on_busy_lock(client, redelivered):
+    with patch("backend.core.documents.dispatch"):
+        upload(client)
+    version = DocumentVersion.objects.get()
+
+    def deliver():
+        ingest.push_request(delivery_info={"redelivered": redelivered})
+        try:
+            ingest.run(str(version.pk))
+        finally:
+            ingest.pop_request()
+
+    with ingestion_lock(version.pk) as acquired, patch.object(ingest, "apply_async") as send:
+        assert acquired
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(run_on_connection, deliver).result(timeout=10)
+        if redelivered:
+            send.assert_called_once_with(args=[str(version.pk)], countdown=5, retry=False)
+        else:
+            send.assert_not_called()
+    assert version.job.attempts == 0

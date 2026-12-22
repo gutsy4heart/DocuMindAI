@@ -39,7 +39,7 @@ Each version commits independently. The command checks the retained file checksu
 
 Run `make test` with uv and Python 3.12 available. Run `npm ci && npm run build` inside `frontend/` to type-check and build the UI. See PROGRESS.md for measured results. Core is under development. Version comparison, deadline reminders, billing, enterprise evaluations and database row-level security are outstanding.
 
-Run `make test-worker-recovery` with Docker Compose supporting `!reset`. The check creates a separate project with disposable volumes, kills a solo Celery worker before publication, advances the job age and invokes the recovery sweep. It verifies the second attempt publishes exactly one chunk and then removes the test project.
+Run `make test-worker-recovery` with Docker Compose supporting `!reset`. The check creates a separate project with disposable volumes, kills a solo Celery worker before publication, advances the job age and invokes the recovery sweep. It also kills a child of a two-process prefork worker while publication is blocked, leaving the parent and Redis running. A redelivered task that finds the old session lock schedules a fresh check after five seconds. The periodic sweep remains available if the lock persists. Both scenarios verify that the second attempt publishes exactly one chunk before removing the test project.
 
 ![Demo answer with a source link to the second agreement revision](docs/screenshots/demo-answer.png)
 

@@ -156,7 +156,13 @@ def index_version(version_id):
 def ingest(self, version_id):
     # Keep the lock through failure handling so a late failure cannot undo publication.
     with ingestion_lock(version_id) as acquired:
-        if not acquired or DocumentVersion.objects.filter(pk=version_id, status="FAILED").exists():
+        if not acquired:
+            # Redis can redeliver before PostgreSQL notices the dead worker's disconnect.
+            # A fresh message gets one delayed check without consuming a provider retry.
+            if (self.request.delivery_info or {}).get("redelivered"):
+                self.apply_async(args=[version_id], countdown=5, retry=False)
+            return
+        if DocumentVersion.objects.filter(pk=version_id, status="FAILED").exists():
             return
         run_attempt(self, version_id)
 
