@@ -1,4 +1,5 @@
 import json
+from uuid import UUID
 
 import httpx
 from django.conf import settings
@@ -16,10 +17,10 @@ from ai_service.security import issue_context
 from packages.contracts import AnswerData, AskRequest
 from packages.providers import ABSTENTION, GeneratedAnswer
 
+from .evidence import active_chunks
 from .models import (
     Answer,
     Citation,
-    DocumentChunk,
     DocumentVersion,
     Feedback,
     Organization,
@@ -104,15 +105,12 @@ class Ask(APIView):
         return Response(self.save_answer(request, org, question, body, result), status=201)
 
     def permitted_chunks(self, org, body, ids):
-        chunks = DocumentChunk.objects.filter(
-            pk__in=ids,
-            organization=org,
-            version__organization=org,
-            version__document__organization=org,
-        ).select_related("version__document")
-        if body.document_ids is not None:
-            chunks = chunks.filter(version__document_id__in=body.document_ids)
-        return chunks
+        chunks = active_chunks(org.pk, body.document_ids)
+        try:
+            keys = [UUID(chunk_id) for chunk_id in ids]
+        except ValueError:
+            return chunks.none()
+        return chunks.filter(pk__in=keys)
 
     def stream(self, request, org, question, body):
         yield '{"status":"searching"}\n'
@@ -147,9 +145,15 @@ class Ask(APIView):
             tenant(request)
             permitted = self.permitted_chunks(org, body, [c.chunk_id for c in result.citations])
             by_id = {str(c.pk): c for c in permitted}
-            if any(
-                c.chunk_id not in by_id or c.snippet not in by_id[c.chunk_id].text
-                for c in result.citations
+            if (
+                result.insufficient_evidence
+                or not result.citations
+                or any(
+                    c.chunk_id not in by_id
+                    or not c.snippet.strip()
+                    or c.snippet not in by_id[c.chunk_id].text
+                    for c in result.citations
+                )
             ):
                 result.answer = ABSTENTION
                 result.citations = []

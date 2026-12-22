@@ -347,3 +347,28 @@ def test_concurrent_question_limit(client, org, settings):
         requests = [pool.submit(submit) for _ in range(2)]
         assert sorted(request.result(timeout=10) for request in requests) == [201, 400]
     assert org.questions.count() == 1
+
+
+@pytest.mark.parametrize("problem", ["missing", "blank", "invalid_id", "inactive", "stale_index"])
+def test_answer_requires_current_verifiable_evidence(client, indexed, org, problem):
+    result = answer_question(str(org.pk), "annual leave").model_dump()
+    assert result["citations"]
+    if problem == "missing":
+        result["citations"] = []
+    elif problem == "blank":
+        result["citations"][0]["snippet"] = ""
+    elif problem == "invalid_id":
+        result["citations"][0]["chunk_id"] = "invalid"
+    elif problem == "inactive":
+        indexed.active_version = None
+        indexed.save(update_fields=["active_version"])
+    else:
+        indexed.versions.update(embedding_fingerprint="different-model")
+
+    with patch("backend.core.rag_views.internal_call", return_value=result):
+        response = client.post("/api/v1/ask/", {"question": "annual leave"}, format="json")
+    assert response.status_code == 201
+    assert response.json()["answer"] == ABSTENTION
+    assert response.json()["insufficient_evidence"]
+    assert response.json()["citations"] == []
+    assert client.get("/api/v1/questions/").json()[0]["answer"] == ABSTENTION

@@ -145,7 +145,7 @@ Publishing and paid provider calls require explicit authorization.
 
 - [x] 109. Add PostgreSQL constraint integration tests — accepted when implemented and verified in the automated tests/evals checkpoint.
 - [x] 110. Add ingestion retry and concurrency tests — accepted when implemented and verified in the automated tests/evals checkpoint.
-- [ ] 111. Add FastAPI authorization tests — accepted when implemented and verified in the automated tests/evals checkpoint.
+- [x] 111. Add FastAPI authorization tests — accepted when implemented and verified in the automated tests/evals checkpoint.
 - [x] 112. Add browser workflow smoke test — accepted when implemented and verified in the automated tests/evals checkpoint.
 - [x] 113. Create forty synthetic evaluation cases — accepted when implemented and verified in the automated tests/evals checkpoint.
 - [ ] 114. Measure offline retrieval and abstention baseline — accepted when implemented and verified in the automated tests/evals checkpoint.

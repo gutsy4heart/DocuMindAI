@@ -3,10 +3,9 @@ import time
 
 from django.conf import settings
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
-from django.db.models import F
 from pgvector.django import CosineDistance
 
-from backend.core.models import DocumentChunk
+from backend.core.evidence import active_chunks
 from packages.contracts import AnswerData, CitationData
 from packages.providers import ABSTENTION, DemoResponder, GeneratedAnswer, OpenAIResponder, terms
 from worker.tasks import embedding_provider
@@ -36,16 +35,9 @@ def citation(chunk):
 def retrieve(organization_id, question, top_k=5, document_ids=None):
     provider = embedding_provider()
     # Tenant, publication state and provider fingerprint are constrained before ranking.
-    base = DocumentChunk.objects.filter(
-        organization_id=organization_id,
-        version__organization_id=organization_id,
-        version__document__organization_id=organization_id,
-        version__status="READY",
-        version_id=F("version__document__active_version_id"),
-        embedding_fingerprint=provider.fingerprint,
-    ).select_related("version__document")
-    if document_ids is not None:
-        base = base.filter(version__document_id__in=document_ids)
+    base = active_chunks(organization_id, document_ids).filter(
+        embedding_fingerprint=provider.fingerprint
+    )
     tokens = sorted(terms(question))[:30]
     if not tokens:
         return [], False
