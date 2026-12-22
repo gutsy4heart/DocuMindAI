@@ -28,3 +28,6 @@ private_learning/
 /graphify-out/.graphify_build_state.json
 /graphify-out/.graphify_partition_cache.json
 /graphify-out/????-??-??/
+
+# Optional history export from scripts/commit_log.py
+/COMMIT_LOG.md

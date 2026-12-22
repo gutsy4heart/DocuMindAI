@@ -1,7 +1,16 @@
-# Planned work items — 120
+# Delivery checklist
 
-These are acceptance work items, not completed commits. A cohesive implementation may cover several items in one commit. Real commit count is reported separately from Git.
+The 120 items below track acceptance criteria. A single commit can cover several items.
+Use `git log --oneline` for the current history. Local commits are allowed.
+Publishing and paid provider calls require explicit authorization.
 
+## Next verification checkpoint
+
+1. Check private file response headers and tenant access for PDF, DOCX and TXT downloads (item 103).
+2. Exercise cleanup retries against a temporary storage failure and verify that the pending deletion survives a restart (item 106).
+3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
+4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming and versioned citations.
+5. Re-run the 40 labeled retrieval scenarios with `make eval-demo` after retrieval changes. Business and Enterprise acceptance remains pending.
 
 ## foundation
 
