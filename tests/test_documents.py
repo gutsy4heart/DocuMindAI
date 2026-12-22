@@ -309,3 +309,57 @@ def test_redelivery_respects_terminal_failure(client):
     version.refresh_from_db()
     assert version.status == "FAILED"
     assert version.job.attempts == 1
+
+
+@pytest.mark.parametrize(
+    ("suffix", "mime", "disposition"),
+    [
+        ("pdf", "application/pdf", "inline"),
+        ("txt", "text/plain", "attachment"),
+        (
+            "docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "attachment",
+        ),
+    ],
+)
+def test_private_version_download(client, org, suffix, mime, disposition):
+    buffer = io.BytesIO()
+    if suffix == "pdf":
+        canvas = Canvas(buffer)
+        canvas.drawString(40, 700, "Terms of service")
+        canvas.save()
+    elif suffix == "docx":
+        document = DocxDocument()
+        document.add_paragraph("Terms of service")
+        document.save(buffer)
+    else:
+        buffer.write(b"Terms of service")
+    data = buffer.getvalue()
+    file = SimpleUploadedFile(f"terms.{suffix}", data, "application/octet-stream")
+    result = client.post("/api/v1/documents/", {"file": file})
+    assert result.status_code == 201
+    url = f"/api/v1/documents/{result.json()['id']}/versions/1/download/"
+    org.memberships.update(role="viewer")
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response["Content-Type"] == mime
+    assert response["Content-Disposition"].startswith(disposition)
+    assert response["Cache-Control"] == "private, no-store"
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert "sandbox" in response["Content-Security-Policy"]
+    assert b"".join(response.streaming_content) == data
+
+    # Even an inconsistent version row must not grant access to a foreign document.
+    Document.objects.update(organization=Organization.objects.create(name="Other"))
+    assert client.get(url).status_code == 404
+
+
+def test_storage_failure_does_not_expose_private_path(client):
+    doc_id = upload_txt(client).json()["id"]
+    with patch("backend.core.document_views.object_store") as store:
+        store.return_value.open.side_effect = PermissionError("/private/key")
+        response = client.get(f"/api/v1/documents/{doc_id}/versions/1/download/")
+    assert response.status_code == 503
+    assert response.json()["request_id"] == response["X-Request-ID"]
+    assert "/private/key" not in response.json()["error"]

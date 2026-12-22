@@ -1,12 +1,13 @@
 import uuid
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from django.conf import settings
 
 
 class ObjectStore(Protocol):
     def put(self, data: bytes, suffix: str) -> str: ...
+    def open(self, key: str) -> BinaryIO: ...
     def read(self, key: str) -> bytes: ...
     def delete(self, key: str) -> None: ...
 
@@ -25,8 +26,12 @@ class LocalObjectStore:
             stream.write(data)
         return key
 
+    def open(self, key: str) -> BinaryIO:
+        return self.path(key).open("rb")
+
     def read(self, key: str) -> bytes:
-        return self.path(key).read_bytes()
+        with self.open(key) as stream:
+            return stream.read()
 
     def delete(self, key: str) -> None:
         self.path(key).unlink(missing_ok=True)

@@ -134,7 +134,7 @@ Publishing and paid provider calls require explicit authorization.
 - [ ] 100. Enforce demo usage quotas — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 101. Validate production security settings — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 102. Add request correlation logs — accepted when implemented and verified in the security/reliability checkpoint.
-- [ ] 103. Protect private download headers — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 103. Protect private download headers — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 104. Bound decompression and parser work — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 105. Protect last owner and membership races — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 106. Implement persistent storage cleanup retries — accepted when implemented and verified in the security/reliability checkpoint.

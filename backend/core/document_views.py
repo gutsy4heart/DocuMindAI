@@ -7,10 +7,12 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from packages.processing import DOCUMENT_TYPES
+
 from .documents import delete_document, dispatch, upload
 from .models import Document, DocumentCollection, DocumentVersion
 from .policy import current_membership, tenant
-from .storage import LocalObjectStore
+from .storage import object_store
 
 
 def version_data(v):
@@ -125,18 +127,33 @@ class Status(APIView):
 
 class Download(APIView):
     def get(self, request, document_id, number):
+        org = tenant(request)
         version = get_object_or_404(
-            DocumentVersion, document_id=document_id, organization=tenant(request), number=number
+            DocumentVersion,
+            document_id=document_id,
+            document__organization=org,
+            organization=org,
+            number=number,
         )
+        suffix = version.filename.rsplit(".", 1)[-1].lower()
         try:
-            stream = LocalObjectStore().path(version.storage_key).open("rb")
-        except FileNotFoundError as exc:
-            raise ValidationError("The stored file is temporarily unavailable.") from exc
+            stream = object_store().open(version.storage_key)
+        except OSError:
+            return Response(
+                {
+                    "error": "Source file unavailable. Please retry later.",
+                    "request_id": request.request_id,
+                },
+                status=503,
+                headers={"Cache-Control": "private, no-store"},
+            )
         response = FileResponse(
             stream,
-            as_attachment=not version.filename.lower().endswith(".pdf"),
+            content_type=DOCUMENT_TYPES.get(suffix, "application/octet-stream"),
+            as_attachment=suffix != "pdf",
             filename=version.filename,
         )
+        response["X-Content-Type-Options"] = "nosniff"
         response["Content-Security-Policy"] = "default-src 'none'; sandbox"
         response["Cache-Control"] = "private, no-store"
         return response

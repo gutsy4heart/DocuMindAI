@@ -17,18 +17,20 @@ class Passage:
     section: str = "File"
 
 
+DOCUMENT_TYPES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "txt": "text/plain",
+}
+
+
 def validate_bytes(name: str, content_type: str, data: bytes, limit: int) -> str:
     suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-    expected = {
-        "pdf": "application/pdf",
-        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "txt": "text/plain",
-    }
-    if suffix not in expected:
+    if suffix not in DOCUMENT_TYPES:
         raise ValueError("Supported formats: PDF, DOCX and TXT.")
     if not data or len(data) > limit:
         raise ValueError("File is empty or exceeds the configured upload limit.")
-    if content_type not in (expected[suffix], "application/octet-stream", ""):
+    if content_type not in (DOCUMENT_TYPES[suffix], "application/octet-stream", ""):
         raise ValueError("File type does not match its extension.")
     if suffix == "pdf" and not data.startswith(b"%PDF-"):
         raise ValueError("Invalid PDF signature.")
