@@ -78,8 +78,8 @@ Publishing and paid provider calls require explicit authorization.
 - [x] 053. Extract PDF page metadata — accepted when implemented and verified in the ingestion checkpoint.
 - [x] 054. Reject corrupt and encrypted files — accepted when implemented and verified in the ingestion checkpoint.
 - [x] 055. Normalize extracted text — accepted when implemented and verified in the ingestion checkpoint.
-- [ ] 056. Implement configurable overlapping chunks — accepted when implemented and verified in the ingestion checkpoint.
-- [ ] 057. Define embedding provider interface — accepted when implemented and verified in the ingestion checkpoint.
+- [x] 056. Implement configurable overlapping chunks — accepted when implemented and verified in the ingestion checkpoint.
+- [x] 057. Define embedding provider interface — accepted when implemented and verified in the ingestion checkpoint.
 - [x] 058. Implement deterministic embeddings — accepted when implemented and verified in the ingestion checkpoint.
 - [x] 059. Persist fixed-dimensional vectors — accepted when implemented and verified in the ingestion checkpoint.
 - [x] 060. Store embedding fingerprints — accepted when implemented and verified in the ingestion checkpoint.
@@ -135,7 +135,7 @@ Publishing and paid provider calls require explicit authorization.
 - [ ] 101. Validate production security settings — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 102. Add request correlation logs — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 103. Protect private download headers — accepted when implemented and verified in the security/reliability checkpoint.
-- [ ] 104. Bound decompression and parser work — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 104. Bound decompression and parser work — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 105. Protect last owner and membership races — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 106. Implement persistent storage cleanup retries — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 107. Document threats and retention — accepted when implemented and verified in the security/reliability checkpoint.

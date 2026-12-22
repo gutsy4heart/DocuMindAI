@@ -11,8 +11,9 @@ from openai import APIConnectionError, APITimeoutError, InternalServerError, Rat
 
 from backend.core.models import Document, DocumentChunk, DocumentVersion, IngestionJob, Membership
 from backend.core.storage import object_store
-from packages.processing import chunk, parse
+from packages.processing import DocumentError, chunk
 from packages.providers import DemoEmbedding, OpenAIEmbedding
+from worker.parser import parse_upload
 
 from .celery_app import app
 
@@ -87,7 +88,9 @@ def read_passages(version):
     if hashlib.sha256(data).hexdigest() != version.checksum:
         raise ValueError("Stored file checksum mismatch.")
     return chunk(
-        parse(data, version.filename.rsplit(".", 1)[-1].lower(), settings.MAX_EXTRACTED_CHARS),
+        parse_upload(
+            data, version.filename.rsplit(".", 1)[-1].lower(), settings.MAX_EXTRACTED_CHARS
+        ),
         settings.CHUNK_SIZE,
         settings.CHUNK_OVERLAP,
     )
@@ -188,7 +191,7 @@ def run_attempt(task, version_id):
         # Do not expose parser/provider details, filesystem paths or API credentials.
         safe = (
             str(exc)
-            if isinstance(exc, ValueError) and not settings.AI_MODE == "real"
+            if isinstance(exc, DocumentError)
             else "Document could not be processed. Check the file and retry."
         )
         DocumentVersion.objects.filter(pk=version_id).update(status="FAILED", error=safe[:300])

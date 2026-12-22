@@ -426,3 +426,26 @@ def test_library_query_count_is_independent_of_document_count(client, endpoint):
     count, current = measure()
     assert count == 5
     assert current == baseline
+
+
+def test_fragment_limit_prevents_embedding(client, monkeypatch):
+    monkeypatch.setattr("packages.processing.MAX_CHUNKS", 1)
+    response = upload_txt(client, b"first\n\nsecond")
+    version = DocumentVersion.objects.get(document_id=response.json()["id"])
+    with patch.object(DemoEmbedding, "embed") as embed:
+        ingest(str(version.pk))
+    embed.assert_not_called()
+    version.refresh_from_db()
+    assert version.status == "FAILED"
+    assert "fragment limit" in version.error
+    assert not version.chunks.exists()
+
+
+def test_provider_value_error_is_private(client):
+    response = upload_txt(client)
+    version = DocumentVersion.objects.get(document_id=response.json()["id"])
+    with patch.object(DemoEmbedding, "embed", side_effect=ValueError("private detail")):
+        ingest(str(version.pk))
+    version.refresh_from_db()
+    assert version.status == "FAILED"
+    assert "private detail" not in version.error
