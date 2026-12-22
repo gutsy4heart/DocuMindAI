@@ -68,8 +68,9 @@ def retrieve(organization_id, question, top_k=5, document_ids=None):
     except Exception:
         # Keyword-only retrieval uses the same fingerprint and active tenant scope.
         degraded = True
-    merged = {str(c.pk): c for c in semantic}
-    merged.update({str(c.pk): c for c in lexical})
+    # Keep the distance annotation when both searches return the same passage.
+    merged = {c.pk: c for c in lexical}
+    merged.update({c.pk: c for c in semantic})
     scored = []
     for item in merged.values():
         matched = len(set(tokens) & terms(item.text))

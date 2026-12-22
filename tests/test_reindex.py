@@ -120,3 +120,59 @@ def test_reindex_checks_retained_file(version, org, owner, tmp_path):
     with patch.object(DemoEmbedding, "embed") as embed, pytest.raises(CommandError):
         run(org, owner)
     embed.assert_not_called()
+
+
+def test_provider_migration_preserves_history_and_isolates_search(org, owner, settings):
+    from ai_service.rag import retrieve
+    from backend.core.rag_views import answer_data
+
+    class OfflineProvider:
+        fingerprint = "offline:refunds:1536"
+
+        def embed(self, texts):
+            return [
+                ([1.0, 0.0] if "refund" in text.lower() else [0.0, 1.0]) + [0.0] * 1534
+                for text in texts
+            ]
+
+    def index(text, document=None):
+        file = SimpleUploadedFile("terms.txt", text.encode(), "text/plain")
+        doc, _ = upload(org, owner, file, document=document)
+        process(doc.versions.latest("number").pk)
+        doc.refresh_from_db()
+        return doc
+
+    policy = index("Refund within ten days.")
+    old = policy.active_version.chunks.get()
+    policy = index("Refund within thirty days.", policy)
+    current = policy.active_version.chunks.get()
+    shipping = index("Shipping takes five days.")
+    question = Question.objects.create(organization=org, user=owner, text="Refund terms?")
+    answer = Answer.objects.create(
+        question=question, text="Ten days", mode="demo", used_model="demo", latency_ms=1
+    )
+    Citation.objects.create(answer=answer, chunk=old, snippet="ten days")
+    history = answer_data(answer)
+
+    provider = OfflineProvider()
+    with (
+        patch("backend.core.management.commands.reindex.embedding_provider", return_value=provider),
+        patch("ai_service.rag.embedding_provider", return_value=provider),
+    ):
+        assert retrieve(org.pk, "refund schedule") == ([], False)
+        assert "Reindexed 1" in run(org, owner, "--document", str(policy.pk))
+        assert retrieve(org.pk, "shipping days") == ([], False)
+        assert "Reindexed 1" in run(org, owner)
+        assert "Reindexed 0" in run(org, owner)
+        settings.AI_MODE = (
+            "real"  # Exercise the similarity threshold using only the offline provider.
+        )
+        matches, degraded = retrieve(org.pk, "refund schedule")
+        assert not degraded
+        assert [item.pk for item in matches] == [current.pk]
+        matches, _ = retrieve(org.pk, "shipping days")
+        assert [item.version_id for item in matches] == [shipping.active_version_id]
+
+    old.refresh_from_db()
+    assert old.embedding_fingerprint == DemoEmbedding.fingerprint
+    assert answer_data(answer) == history

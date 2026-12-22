@@ -86,3 +86,17 @@ The isolated Compose recovery check passed with real PostgreSQL, Redis and a sol
 worker killed by SIGKILL at 40% progress. The check backdates the job and calls the sweep
 directly. The replacement worker published one chunk on attempt two. This verifies recovery
 after process loss independently of the Beat timer and Redis visibility timeout.
+
+## Redis redelivery and embedding migration
+
+The isolated Compose check killed a prefork child while PostgreSQL blocked publication.
+Redis redelivered before the original database session released its lock. The worker now
+schedules a fresh check after five seconds in that case. The check observed the scheduled
+task before releasing the row lock, then verified one published chunk on attempt two.
+The solo worker recovery scenario also passed.
+
+A second offline embedding provider exercised migration across two documents and an older
+cited revision. Hybrid retrieval now retains cosine distance when a keyword match points
+to the same chunk. The regression test failed before this fix and passed afterward.
+No external provider was called. Verification passed with 72 Python tests, 40 of 40 demo
+evaluation cases, two browser scenarios, Ruff and shared-package mypy.
