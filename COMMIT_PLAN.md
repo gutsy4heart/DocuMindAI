@@ -6,7 +6,7 @@ Publishing and paid provider calls require explicit authorization.
 
 ## Next verification checkpoint
 
-1. Review the first hosted CI run after an authorized push. The workflow has only been checked locally.
+1. Verify the next hosted CI run after publication. Run 51111417956 failed during checkout of a SHA-256 commit. Checkout v6.1.0 fetched that exact commit locally.
 2. Profile common search terms and concurrent writes before increasing upload capacity. Use make profile-retrieval for the selective-query baseline.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
 4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming, versioned citations and workspace upload limits.
