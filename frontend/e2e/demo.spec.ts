@@ -93,3 +93,30 @@ test('upload, index, cite and remove a new document', async ({ page }) => {
     await expect(row).toHaveCount(0)
   }
 })
+
+test('workspace upload limit applies to batches and new versions', async ({ page }) => {
+  await page.route('**/api/v1/settings/', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), max_upload_bytes: 1024 } })
+  })
+  const posts: string[] = []
+  await page.route('**/api/v1/documents/**', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts.push(route.request().url())
+    await route.fulfill({ json: { deduplicated: true } })
+  })
+  await page.goto('http://localhost:8080')
+  await page.getByRole('button', { name: 'Explore demo workspace' }).click()
+  await page.locator('nav a[href="#documents"]').click()
+  await expect(page.locator('.dropzone')).toContainText('Up to 1 KB per file')
+  const large = { name: 'large.txt', mimeType: 'text/plain', buffer: Buffer.alloc(1025, 'a') }
+  await page.getByLabel('Upload document file').setInputFiles([
+    large, { ...large, name: 'valid.txt', buffer: Buffer.alloc(1024, 'b') },
+  ])
+  await expect(page.getByText('large.txt — File exceeds the 1 KB upload limit.')).toBeVisible()
+  await expect(page.getByText('1 already in your workspace.')).toBeVisible()
+  await page.getByRole('button', { name: 'Open Service Agreement v1' }).click()
+  await page.getByLabel('Upload new version').setInputFiles(large)
+  await expect(page.getByText('File exceeds the 1 KB upload limit.', { exact: true })).toBeVisible()
+  expect(posts).toHaveLength(1)
+})

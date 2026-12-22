@@ -9,7 +9,7 @@ Publishing and paid provider calls require explicit authorization.
 1. Review the first hosted CI run after an authorized push. The workflow has only been checked locally.
 2. Profile common search terms and concurrent writes before increasing upload capacity. Use make profile-retrieval for the selective-query baseline.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
-4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming and versioned citations.
+4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming, versioned citations and workspace upload limits.
 5. Re-run the 40 labeled retrieval scenarios with `make eval-demo` after retrieval changes. Business and Enterprise acceptance remains pending.
 
 ## foundation
@@ -117,9 +117,9 @@ Publishing and paid provider calls require explicit authorization.
 - [ ] 086. Implement sign-up and login forms — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 087. Implement organization switcher — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 088. Connect dashboard statistics — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 089. Implement upload dropzone — accepted when implemented and verified in the frontend checkpoint.
+- [x] 089. Implement upload dropzone — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 090. Implement filtered document table — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 091. Implement document details and version upload — accepted when implemented and verified in the frontend checkpoint.
+- [x] 091. Implement document details and version upload — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 092. Poll ingestion progress — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 093. Implement Ask AI composer — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 094. Render clickable evidence citations — accepted when implemented and verified in the frontend checkpoint.
