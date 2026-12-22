@@ -30,8 +30,26 @@ def version_data(v):
     }
 
 
+def library_documents(org):
+    # Django applies the slice per document using a window over revision numbers.
+    latest = (
+        DocumentVersion.objects.filter(organization=org)
+        .select_related("job")
+        .order_by("-number")[:1]
+    )
+    return org.documents.select_related("active_version").prefetch_related(
+        Prefetch("versions", queryset=latest, to_attr="latest_versions")
+    )
+
+
 def document_data(doc, detail=False):
-    latest = doc.versions.order_by("-number").first()
+    if detail:
+        versions = list(
+            doc.versions.filter(organization_id=doc.organization_id).select_related("job")
+        )
+    else:
+        versions = doc.latest_versions
+    latest = versions[0] if versions else None
     data = {
         "id": str(doc.pk),
         "title": doc.title,
@@ -40,7 +58,7 @@ def document_data(doc, detail=False):
         "latest_version": version_data(latest) if latest else None,
     }
     if detail:
-        data["versions"] = [version_data(v) for v in doc.versions.select_related("job")]
+        data["versions"] = [version_data(v) for v in versions]
     return data
 
 
@@ -51,11 +69,7 @@ class Documents(APIView):
 
     def get(self, request):
         org = tenant(request)
-        docs = (
-            Document.objects.filter(organization=org)
-            .select_related("active_version")
-            .prefetch_related("versions__job")
-        )
+        docs = library_documents(org)
         query = request.query_params.get("q", "")[:200]
         if query:
             docs = docs.filter(title__icontains=query)

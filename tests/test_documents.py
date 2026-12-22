@@ -404,3 +404,25 @@ def test_storage_failure_does_not_expose_private_path(client):
     assert response.status_code == 503
     assert response.json()["request_id"] == response["X-Request-ID"]
     assert "/private/key" not in response.json()["error"]
+
+
+@pytest.mark.parametrize("endpoint", ["documents", "dashboard"])
+def test_library_query_count_is_independent_of_document_count(client, endpoint):
+    from django.test.utils import CaptureQueriesContext
+
+    def measure():
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(f"/api/v1/{endpoint}/")
+        assert response.status_code == 200
+        rows = response.json() if endpoint == "documents" else response.json()["recent_documents"]
+        assert all(row["latest_version"]["progress"] == 0 for row in rows)
+        return len(rows), len(queries)
+
+    upload_txt(client)
+    count, baseline = measure()
+    assert count == 1
+    for i in range(4):
+        upload_txt(client, f"Policy {i}".encode())
+    count, current = measure()
+    assert count == 5
+    assert current == baseline

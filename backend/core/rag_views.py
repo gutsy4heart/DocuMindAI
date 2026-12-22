@@ -223,7 +223,7 @@ class AnswerFeedback(APIView):
 class Dashboard(APIView):
     def get(self, request):
         org = tenant(request)
-        from .document_views import document_data
+        from .document_views import document_data, library_documents
 
         return Response(
             {
@@ -234,7 +234,7 @@ class Dashboard(APIView):
                 "insufficient_evidence": org.questions.filter(
                     answer__insufficient_evidence=True
                 ).count(),
-                "recent_documents": [document_data(d) for d in org.documents.all()[:5]],
+                "recent_documents": [document_data(d) for d in library_documents(org)[:5]],
             }
         )
 
