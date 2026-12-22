@@ -1,0 +1,47 @@
+name: Demo verification
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AI_MODE: demo
+      OPENAI_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check backend and shared packages
+        run: |
+          uv sync --frozen
+          uv run --frozen ruff check .
+          uv run --frozen mypy
+          uv run --frozen python backend/manage.py check
+          docker compose up -d --wait db redis
+          uv run --frozen python backend/manage.py makemigrations --check --dry-run
+          uv run --frozen pytest --cov=backend.core --cov=packages --cov=ai_service --cov=worker
+      - name: Verify the seeded application
+        run: make demo
+      - name: Build and exercise the browser client
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Check worker loss in a disposable stack
+        run: make test-worker-recovery
+      - if: always()
+        run: docker compose down
