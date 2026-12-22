@@ -6,8 +6,8 @@ Publishing and paid provider calls require explicit authorization.
 
 ## Next verification checkpoint
 
-1. Check private file response headers and tenant access for PDF, DOCX and TXT downloads (item 103).
-2. Exercise cleanup retries against a temporary storage failure and verify that the pending deletion survives a restart (item 106).
+1. Review the first hosted CI run after an authorized push. The workflow has only been checked locally.
+2. Measure query plans for a larger synthetic corpus and review parser resource limits before increasing upload capacity.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
 4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming and versioned citations.
 5. Re-run the 40 labeled retrieval scenarios with `make eval-demo` after retrieval changes. Business and Enterprise acceptance remains pending.
@@ -25,7 +25,7 @@ Publishing and paid provider calls require explicit authorization.
 - [ ] 009. Containerize Python services — accepted when implemented and verified in the foundation checkpoint.
 - [ ] 010. Containerize frontend reverse proxy — accepted when implemented and verified in the foundation checkpoint.
 - [ ] 011. Add developer Make targets — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 012. Add CI quality gates — accepted when implemented and verified in the foundation checkpoint.
+- [~] 012. Add CI quality gates — accepted when implemented and verified in the foundation checkpoint.
 
 ## auth/tenancy
 
@@ -138,7 +138,7 @@ Publishing and paid provider calls require explicit authorization.
 - [ ] 104. Bound decompression and parser work — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 105. Protect last owner and membership races — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 106. Implement persistent storage cleanup retries — accepted when implemented and verified in the security/reliability checkpoint.
-- [ ] 107. Document threats and retention — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 107. Document threats and retention — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 108. Audit all public tenant routes — accepted when implemented and verified in the security/reliability checkpoint.
 
 ## automated tests/evals
@@ -153,8 +153,8 @@ Publishing and paid provider calls require explicit authorization.
 
 ## release/docs
 
-- [ ] 116. Write architecture and trust boundaries — accepted when implemented and verified in the release/docs checkpoint.
-- [ ] 117. Write API request and error documentation — accepted when implemented and verified in the release/docs checkpoint.
-- [ ] 118. Write verified setup and demo guide — accepted when implemented and verified in the release/docs checkpoint.
-- [ ] 119. Capture actual application screenshots — accepted when implemented and verified in the release/docs checkpoint.
+- [x] 116. Write architecture and trust boundaries — accepted when implemented and verified in the release/docs checkpoint.
+- [x] 117. Write API request and error documentation — accepted when implemented and verified in the release/docs checkpoint.
+- [x] 118. Write verified setup and demo guide — accepted when implemented and verified in the release/docs checkpoint.
+- [x] 119. Capture actual application screenshots — accepted when implemented and verified in the release/docs checkpoint.
 - [ ] 120. Publish local verification and limitations report — accepted when implemented and verified in the release/docs checkpoint.

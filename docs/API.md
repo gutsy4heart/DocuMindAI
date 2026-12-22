@@ -1,0 +1,67 @@
+# HTTP API
+
+Use the same origin as the web application. The public base is `http://localhost:8080/api/v1/` for local development. Use trailing slashes. Keep the session cookies and send JSON unless a route specifies multipart.
+
+## Session example
+
+Run in the local browser console on the application origin with a synthetic account. The next request after authentication uses the rotated token.
+
+```js
+const base = '/api/v1/'
+let { csrfToken } = await fetch(base + 'auth/csrf/').then(r => r.json())
+async function post(path, data) {
+  const response = await fetch(base + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+    body: JSON.stringify(data)
+  })
+  const result = await response.json()
+  if (!response.ok) throw new Error(JSON.stringify(result))
+  if (result.csrfToken) csrfToken = result.csrfToken
+  return result
+}
+await post('auth/login/', { email: 'demo@documind.local', password: 'Demo-DocuMind-2026!' })
+await post('ask/', { question: 'What is the renewal notice deadline?', top_k: 5 })
+```
+
+Use the same CSRF header for PATCH and DELETE requests. UUIDs identify organizations, documents, collections and answers. User IDs are integers.
+
+## Public routes
+
+| Method and path | Request | Success |
+|---|---|---|
+| GET auth/csrf/ | None | 200 csrfToken, demo_enabled |
+| POST auth/register/ or auth/login/ | email, password, optional name | 201 or 200 user and csrfToken |
+| POST auth/logout/ | Empty object | 200 ok |
+| GET or PATCH auth/me/ | PATCH name | 200 session with user, organizations and active_organization on GET, updated user on PATCH |
+| GET or POST organizations/ | POST name | 200 memberships or 201 new active workspace with id, name and role |
+| POST, PATCH or DELETE organizations/{id}/ | POST switches workspace, PATCH sets name | 200 id or updated name, 204 on deletion |
+| GET or POST organizations/{id}/members/ | POST existing account email and role | 200 member list or ok |
+| DELETE organizations/{id}/members/{user_id}/ | None | 204 |
+| GET or POST documents/ | GET optional q, POST multipart file | 200 list or 201 document, 200 for a duplicate |
+| GET or DELETE documents/{id}/ | None | 200 document with versions or 204 |
+| POST documents/{id}/versions/ | Multipart file | 201 document or 200 duplicate |
+| GET or POST documents/{id}/status/ | POST retries latest failed version | 200 document or queued status |
+| GET documents/{id}/versions/{number}/download/ | None | 200 private bytes, 503 on storage failure |
+| GET or POST collections/ | POST name and document_ids | 200 personal list or 201 collection |
+| DELETE collections/{id}/ | None | 204 |
+| POST search/ | Question input | 200 results and degraded |
+| POST ask/ | Question input | 201 saved answer |
+| GET questions/ | None | 200 up to 50 recent answered questions in the workspace |
+| POST answers/{id}/feedback/ | helpful boolean and optional reason | 200 ok |
+| GET dashboard/ | None | 200 documents, ready, failed, questions, insufficient_evidence and recent_documents |
+| GET settings/ | None | 200 mode, model, embedding_model and limits |
+
+A document includes id, title, created_at, active_version and latest_version. A version contains id, number, filename, size in bytes, checksum, status, error, created_at, progress and embedding_fingerprint. Poll until READY or FAILED. The previous active revision remains available during indexing.
+
+## Questions and errors
+
+Question input contains question (3–2000 trimmed characters), optional document_ids (1–100 UUIDs) and optional top_k (1–10). Omitting document_ids searches the active workspace. Organization overrides are rejected.
+
+A saved answer includes id, answer, mode, used_model, latency_ms, insufficient_evidence, degraded and citations. Each citation and search hit includes document_id, document_title, version, page_or_section, snippet, chunk_id and url. The history row id is the answer ID. A lack of evidence is a successful response with insufficient_evidence set and an empty citation list.
+
+For streaming, send `X-Answer-Stream: 1` on ask/. HTTP 200 carries newline-delimited JSON. Read the status event, optional draft events and a terminal result or error. Only a terminal result confirms a saved answer.
+
+DRF errors generally contain error (text, list or field map) and request_id. Check HTTP 400 for validation or quota errors, 403 for session, CSRF or role failures, 404 for unavailable objects, 429 for throttling and 503 for unavailable services. Proxy errors such as 413 may return HTML.
+
+Health checks use GET /healthz and /readyz outside the API prefix. Internal FastAPI routes require a signed bearer context from Django. POST /internal/search/, /internal/ask/ and /internal/ask/stream/ accept the same question input. GET /internal/openapi.json provides the protected schema. Invalid service authorization returns 401 and request validation failures return 422.
