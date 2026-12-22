@@ -1,0 +1,108 @@
+import hashlib
+from pathlib import Path
+
+from django.conf import settings
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
+
+from packages.processing import validate_bytes
+
+from .models import Document, DocumentVersion, IngestionJob, Organization, PendingObjectDeletion
+from .storage import object_store
+
+
+def dispatch(version_id):
+    from worker.tasks import ingest
+
+    try:
+        ingest.apply_async(args=[str(version_id)], retry=False)
+    except Exception:
+        # Durable QUEUED row is an outbox; beat retries it even if Redis is temporarily down.
+        DocumentVersion.objects.filter(pk=version_id, status__in=["UPLOADED", "QUEUED"]).update(
+            error="Waiting for the processing queue. Automatic retry is scheduled."
+        )
+
+
+def upload(organization, user, uploaded, document=None):
+    data = uploaded.read(settings.MAX_UPLOAD_BYTES + 1)
+    filename = Path(uploaded.name.replace("\\", "/")).name[:200]
+    try:
+        suffix = validate_bytes(
+            filename, uploaded.content_type or "", data, settings.MAX_UPLOAD_BYTES
+        )
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    checksum = hashlib.sha256(data).hexdigest()
+    store = object_store()
+    key = None
+    try:
+        with transaction.atomic():
+            Organization.objects.select_for_update().get(pk=organization.pk)
+            existing = DocumentVersion.objects.filter(
+                organization=organization, checksum=checksum
+            ).first()
+            if existing:
+                if document and existing.document_id != document.pk:
+                    raise ValidationError(
+                        "This file already belongs to another document in your organization."
+                    )
+                return existing.document, True
+            if document is None:
+                if organization.documents.count() >= settings.MAX_DOCUMENTS:
+                    raise ValidationError("Organization document limit reached.")
+                document = Document.objects.create(
+                    organization=organization, created_by=user, title=Path(filename).stem[:200]
+                )
+            else:
+                document = Document.objects.select_for_update().get(
+                    pk=document.pk, organization=organization
+                )
+            latest = document.versions.order_by("-number").first()
+            key = store.put(data, suffix)
+            version = DocumentVersion.objects.create(
+                document=document,
+                organization=organization,
+                number=latest.number + 1 if latest else 1,
+                checksum=checksum,
+                storage_key=key,
+                filename=filename,
+                content_type=uploaded.content_type or "application/octet-stream",
+                size=len(data),
+                status="QUEUED",
+            )
+            IngestionJob.objects.create(version=version, requested_by=user)
+            transaction.on_commit(lambda: dispatch(version.pk))
+    except Exception:
+        if key:
+            store.delete(key)
+        raise
+    return document, False
+
+
+def delete_document(document):
+    with transaction.atomic():
+        document = Document.objects.select_for_update().get(pk=document.pk)
+        for key in document.versions.values_list("storage_key", flat=True):
+            PendingObjectDeletion.objects.get_or_create(storage_key=key)
+        document.delete()
+    cleanup()
+
+
+def delete_organization(organization):
+    with transaction.atomic():
+        Organization.objects.select_for_update().get(pk=organization.pk)
+        for key in DocumentVersion.objects.filter(organization=organization).values_list(
+            "storage_key", flat=True
+        ):
+            PendingObjectDeletion.objects.get_or_create(storage_key=key)
+        organization.delete()
+    cleanup()
+
+
+def cleanup():
+    for item in PendingObjectDeletion.objects.order_by("pk")[:100]:
+        try:
+            object_store().delete(item.storage_key)
+        except OSError:
+            continue
+        item.delete()

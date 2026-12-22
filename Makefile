@@ -1,0 +1,17 @@
+.PHONY: demo seed-demo test
+
+demo:
+	docker compose up -d --build --wait
+	$(MAKE) seed-demo
+
+seed-demo:
+	docker compose exec -T backend python backend/manage.py seed_demo
+
+test:
+	docker compose up -d --wait db redis
+	uv run --frozen pytest
+
+.PHONY: eval-demo
+eval-demo:
+	docker compose up -d --wait db redis
+	WRITE_EVAL_REPORT=1 uv run --frozen pytest tests/test_eval_demo.py

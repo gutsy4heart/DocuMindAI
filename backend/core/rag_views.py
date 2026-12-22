@@ -1,0 +1,253 @@
+import json
+
+import httpx
+from django.conf import settings
+from django.db import transaction
+from django.http import StreamingHttpResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from pydantic import ValidationError as ContractError
+from rest_framework import serializers
+from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from ai_service.security import issue_context
+from packages.contracts import AnswerData, AskRequest
+from packages.providers import ABSTENTION, GeneratedAnswer
+
+from .models import (
+    Answer,
+    Citation,
+    DocumentChunk,
+    DocumentVersion,
+    Feedback,
+    Organization,
+    Question,
+)
+from .policy import tenant
+
+
+def validated_question(data):
+    try:
+        return AskRequest.model_validate(data)
+    except ContractError as exc:
+        raise ValidationError(
+            "Provide a question of 3–2000 characters and top_k between 1 and 10. No tenant override is allowed."
+        ) from exc
+
+
+def internal_call(path, user, org, body):
+    try:
+        response = httpx.post(
+            settings.AI_SERVICE_URL + path,
+            json=body.model_dump(mode="json"),
+            headers={"Authorization": "Bearer " + issue_context(user.pk, org.pk)},
+            timeout=75,
+        )
+        response.raise_for_status()
+        return response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        error = APIException("The intelligence service is temporarily unavailable. Please retry.")
+        error.status_code = 503
+        raise error from exc
+
+
+def answer_data(answer):
+    from ai_service.rag import citation
+
+    citations = []
+    for item in answer.citations.select_related("chunk__version__document"):
+        data = citation(item.chunk).model_dump()
+        data["snippet"] = item.snippet
+        citations.append(data)
+    return {
+        "id": str(answer.pk),
+        "answer": answer.text,
+        "mode": answer.mode,
+        "used_model": answer.used_model,
+        "latency_ms": answer.latency_ms,
+        "insufficient_evidence": answer.insufficient_evidence,
+        "degraded": answer.degraded,
+        "citations": citations,
+    }
+
+
+class Ask(APIView):
+    throttle_scope = "ask"
+
+    def post(self, request):
+        org = tenant(request)
+        body = validated_question(request.data)
+        with transaction.atomic():
+            Organization.objects.select_for_update().get(pk=org.pk)
+            if (
+                org.questions.filter(created_at__date=timezone.now().date()).count()
+                >= settings.MAX_QUESTIONS_PER_DAY
+            ):
+                raise ValidationError("Daily question limit reached for this organization.")
+            question = Question.objects.create(
+                organization=org, user=request.user, text=body.question
+            )
+        if request.headers.get("X-Answer-Stream") == "1":
+            return StreamingHttpResponse(
+                self.stream(request, org, question, body),
+                content_type="application/x-ndjson",
+                headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
+            )
+        try:
+            result = AnswerData.model_validate(
+                internal_call("/internal/ask/", request.user, org, body)
+            )
+        except ContractError as exc:
+            raise APIException("Invalid intelligence service response.") from exc
+        return Response(self.save_answer(request, org, question, body, result), status=201)
+
+    def permitted_chunks(self, org, body, ids):
+        chunks = DocumentChunk.objects.filter(
+            pk__in=ids,
+            organization=org,
+            version__organization=org,
+            version__document__organization=org,
+        ).select_related("version__document")
+        if body.document_ids is not None:
+            chunks = chunks.filter(version__document_id__in=body.document_ids)
+        return chunks
+
+    def stream(self, request, org, question, body):
+        yield '{"status":"searching"}\n'
+        try:
+            with httpx.stream(
+                "POST",
+                settings.AI_SERVICE_URL + "/internal/ask/stream/",
+                json=body.model_dump(mode="json"),
+                headers={"Authorization": "Bearer " + issue_context(request.user.pk, org.pk)},
+                timeout=75,
+            ) as response:
+                response.raise_for_status()
+                for line in response.iter_lines():
+                    event = json.loads(line)
+                    if "citations" in event:
+                        result = AnswerData.model_validate(event)
+                        saved = self.save_answer(request, org, question, body, result)
+                        yield json.dumps({"result": saved}) + "\n"
+                        return
+                    draft = GeneratedAnswer.model_validate(event)
+                    tenant(request)
+                    ids = set(draft.chunk_ids)
+                    if ids and self.permitted_chunks(org, body, ids).count() == len(ids):
+                        yield json.dumps({"draft": draft.answer}) + "\n"
+        except (httpx.HTTPError, ValueError, APIException):
+            pass
+        yield '{"error":"Answer interrupted. Please try again."}\n'
+
+    def save_answer(self, request, org, question, body, result):
+        with transaction.atomic():
+            # Recheck access after the potentially slow provider call.
+            tenant(request)
+            permitted = self.permitted_chunks(org, body, [c.chunk_id for c in result.citations])
+            by_id = {str(c.pk): c for c in permitted}
+            if any(
+                c.chunk_id not in by_id or c.snippet not in by_id[c.chunk_id].text
+                for c in result.citations
+            ):
+                result.answer = ABSTENTION
+                result.citations = []
+                result.insufficient_evidence = True
+            answer = Answer.objects.create(
+                question=question,
+                text=result.answer,
+                mode=result.mode,
+                used_model=result.used_model,
+                latency_ms=result.latency_ms,
+                insufficient_evidence=result.insufficient_evidence,
+                degraded=result.degraded,
+            )
+            Citation.objects.bulk_create(
+                [
+                    Citation(answer=answer, chunk=by_id[c.chunk_id], snippet=c.snippet)
+                    for c in result.citations
+                ]
+            )
+        return answer_data(answer)
+
+
+class Search(APIView):
+    throttle_scope = "ask"
+
+    def post(self, request):
+        org = tenant(request)
+        return Response(
+            internal_call("/internal/search/", request.user, org, validated_question(request.data))
+        )
+
+
+class History(APIView):
+    def get(self, request):
+        org = tenant(request)
+        rows = org.questions.filter(answer__isnull=False).select_related("answer")[:50]
+        return Response(
+            [
+                {
+                    "id": str(q.pk),
+                    "question": q.text,
+                    "created_at": q.created_at,
+                    **answer_data(q.answer),
+                }
+                for q in rows
+            ]
+        )
+
+
+class AnswerFeedback(APIView):
+    def post(self, request, answer_id):
+        class Input(serializers.Serializer):
+            helpful = serializers.BooleanField()
+            reason = serializers.CharField(
+                max_length=500, required=False, allow_blank=True, default=""
+            )
+
+        data = Input(data=request.data)
+        data.is_valid(raise_exception=True)
+        answer = get_object_or_404(Answer, pk=answer_id, question__organization=tenant(request))
+        Feedback.objects.update_or_create(
+            answer=answer, user=request.user, defaults=data.validated_data
+        )
+        return Response({"ok": True})
+
+
+class Dashboard(APIView):
+    def get(self, request):
+        org = tenant(request)
+        from .document_views import document_data
+
+        return Response(
+            {
+                "documents": org.documents.count(),
+                "ready": org.documents.filter(active_version__isnull=False).count(),
+                "failed": DocumentVersion.objects.filter(organization=org, status="FAILED").count(),
+                "questions": org.questions.count(),
+                "insufficient_evidence": org.questions.filter(
+                    answer__insufficient_evidence=True
+                ).count(),
+                "recent_documents": [document_data(d) for d in org.documents.all()[:5]],
+            }
+        )
+
+
+class Configuration(APIView):
+    def get(self, request):
+        return Response(
+            {
+                "mode": settings.AI_MODE,
+                "model": settings.OPENAI_MODEL if settings.AI_MODE == "real" else "extractive-v1",
+                "embedding_model": settings.EMBEDDING_MODEL
+                if settings.AI_MODE == "real"
+                else "hash-v1",
+                "max_upload_bytes": settings.MAX_UPLOAD_BYTES,
+                "max_documents": settings.MAX_DOCUMENTS,
+                "max_questions_per_day": settings.MAX_QUESTIONS_PER_DAY,
+                "max_output_tokens": settings.MAX_OUTPUT_TOKENS,
+                "provider_timeout_seconds": settings.PROVIDER_TIMEOUT,
+            }
+        )

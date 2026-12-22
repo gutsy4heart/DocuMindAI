@@ -1,0 +1,40 @@
+{"id": "core-001", "organization": "north", "question": "What is the annual leave entitlement?", "sources": ["leave"], "facts": ["24 days"], "expected": "answer"}
+{"id": "core-002", "organization": "north", "question": "When are unopened merchandise returns accepted?", "sources": ["returns"], "facts": ["30 days"], "expected": "answer"}
+{"id": "core-003", "organization": "north", "question": "What does rail travel reimbursement require?", "sources": ["travel"], "facts": ["ticket receipt"], "expected": "answer"}
+{"id": "core-004", "organization": "north", "question": "What is the renewal notice deadline?", "sources": ["renewal"], "facts": ["28 September 2027"], "expected": "answer"}
+{"id": "core-005", "organization": "north", "question": "How long does standard shipping take?", "sources": ["shipping"], "facts": ["five business days"], "expected": "answer"}
+{"id": "core-006", "organization": "north", "question": "When does weekend support operate?", "sources": ["support"], "facts": ["13:00 UTC"], "expected": "answer"}
+{"id": "core-007", "organization": "north", "question": "What is the annual training allowance?", "sources": ["training"], "facts": ["850 credits"], "expected": "answer"}
+{"id": "core-008", "organization": "north", "question": "What does visitor access require?", "sources": ["access"], "facts": ["signed badge"], "expected": "answer"}
+{"id": "core-009", "organization": "north", "question": "When do warehouse inventory audits occur?", "sources": ["inventory"], "facts": ["Thursday"], "expected": "answer"}
+{"id": "core-010", "organization": "north", "question": "Where is bicycle parking located?", "sources": ["parking"], "facts": ["courtyard B"], "expected": "answer"}
+{"id": "core-011", "organization": "north", "question": "When do expense claims close?", "sources": ["expense"], "facts": ["tenth working day"], "expected": "answer"}
+{"id": "core-012", "organization": "north", "question": "When does the satellite office open?", "sources": ["office"], "facts": ["08:30"], "expected": "answer"}
+{"id": "core-013", "organization": "north", "question": "When does invoice reconciliation occur?", "sources": ["invoice"], "facts": ["third Tuesday"], "expected": "answer"}
+{"id": "core-014", "organization": "north", "question": "How long do equipment loans last?", "sources": ["equipment"], "facts": ["14 calendar days"], "expected": "answer"}
+{"id": "core-015", "organization": "north", "question": "How long do archive records remain accessible?", "sources": ["records"], "facts": ["seven years"], "expected": "answer"}
+{"id": "core-016", "organization": "north", "question": "Annual leave days per employee?", "sources": ["leave"], "facts": ["24 days"], "expected": "answer"}
+{"id": "core-017", "organization": "north", "question": "How many days for unopened merchandise returns?", "sources": ["returns"], "facts": ["30 days"], "expected": "answer"}
+{"id": "core-018", "organization": "north", "question": "Receipt for rail travel reimbursement?", "sources": ["travel"], "facts": ["ticket receipt"], "expected": "answer"}
+{"id": "core-019", "organization": "north", "question": "Renewal notice deadline date?", "sources": ["renewal"], "facts": ["28 September 2027"], "expected": "answer"}
+{"id": "core-020", "organization": "north", "question": "Standard shipping in business days?", "sources": ["shipping"], "facts": ["five business days"], "expected": "answer"}
+{"id": "core-021", "organization": "north", "question": "Weekend support hours UTC?", "sources": ["support"], "facts": ["13:00 UTC"], "expected": "answer"}
+{"id": "core-022", "organization": "north", "question": "Training allowance credits?", "sources": ["training"], "facts": ["850 credits"], "expected": "answer"}
+{"id": "core-023", "organization": "north", "question": "Visitor badge access requirement?", "sources": ["access"], "facts": ["signed badge"], "expected": "answer"}
+{"id": "core-024", "organization": "north", "question": "Warehouse inventory audit day?", "sources": ["inventory"], "facts": ["Thursday"], "expected": "answer"}
+{"id": "core-025", "organization": "north", "question": "Bicycle parking courtyard location?", "sources": ["parking"], "facts": ["courtyard B"], "expected": "answer"}
+{"id": "core-026", "organization": "north", "question": "Who calibrates the telescope?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-027", "organization": "north", "question": "Which planet has green oceans?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-028", "organization": "north", "question": "How tall is the lighthouse?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-029", "organization": "north", "question": "What language do dolphins speak?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-030", "organization": "north", "question": "When will the volcano erupt?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-031", "organization": "south", "question": "Visitor access badge?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-032", "organization": "south", "question": "Warehouse inventory audits?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-033", "organization": "south", "question": "Rail travel reimbursement?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-034", "organization": "south", "question": "Satellite office opens?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-035", "organization": "south", "question": "Archive records accessible?", "sources": [], "facts": [], "expected": "abstain"}
+{"id": "core-036", "organization": "south", "question": "What is the orchard inspection?", "sources": ["orchard"], "facts": ["November"], "expected": "answer"}
+{"id": "core-037", "organization": "south", "question": "What is the ferry capacity?", "sources": ["ferry"], "facts": ["45 seats"], "expected": "answer"}
+{"id": "core-038", "organization": "south", "question": "What is the lunch voucher?", "sources": ["lunch"], "facts": ["12 credits"], "expected": "answer"}
+{"id": "core-039", "organization": "south", "question": "What is the clinic reception?", "sources": ["clinic"], "facts": ["Level 6"], "expected": "answer"}
+{"id": "core-040", "organization": "south", "question": "What is the freight gate?", "sources": ["gate"], "facts": ["Pier 9"], "expected": "answer"}

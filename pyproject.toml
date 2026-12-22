@@ -1,0 +1,36 @@
+[project]
+name = "documind-ai"
+version = "0.1.0"
+description = "Tenant-isolated document intelligence with auditable citations"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "django>=5.2,<5.3", "djangorestframework>=3.16,<3.17",
+  "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "gunicorn>=23,<24",
+  "celery[redis]>=5.5,<6", "psycopg[binary]>=3.2,<4", "pgvector>=0.4,<0.5",
+  "pypdf>=6,<7", "python-docx>=1.2,<2", "openai>=2,<3",
+  "httpx>=0.28,<1", "pydantic>=2.11,<3", "dj-database-url>=3,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-django>=4.11,<5", "pytest-cov>=6,<8", "ruff>=0.11,<1", "mypy>=1.15,<2", "reportlab>=4.4,<5"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "backend.config.settings"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+exclude = ["backend/core/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["packages"]
+strict = true
+ignore_missing_imports = true

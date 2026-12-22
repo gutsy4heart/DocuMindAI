@@ -1,0 +1,311 @@
+import io
+from unittest.mock import patch
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
+from docx import Document as DocxDocument
+from reportlab.pdfgen.canvas import Canvas
+
+from backend.core.documents import cleanup
+from backend.core.models import (
+    Document,
+    DocumentChunk,
+    DocumentVersion,
+    Membership,
+    Organization,
+    PendingObjectDeletion,
+)
+from packages.processing import Passage, chunk, parse, validate_bytes
+from packages.providers import DemoEmbedding
+from worker.tasks import ingest, process
+
+pytestmark = pytest.mark.django_db
+
+
+def upload_txt(client, content=b"Employees receive 25 days of annual leave.", name="handbook.txt"):
+    with patch("backend.core.documents.dispatch"):
+        return client.post(
+            "/api/v1/documents/",
+            {"file": SimpleUploadedFile(name, content, content_type="text/plain")},
+        )
+
+
+def test_upload_index_download_delete(client):
+    response = upload_txt(client)
+    assert response.status_code == 201
+    doc = Document.objects.get(pk=response.json()["id"])
+    version = doc.versions.get()
+    process(version.pk)
+    doc.refresh_from_db()
+    assert doc.active_version_id == version.pk
+    assert doc.active_version.status == "READY"
+    assert doc.active_version.chunks.count() == 1
+    assert client.get(f"/api/v1/documents/{doc.pk}/versions/1/download/").status_code == 200
+    assert (
+        client.get(f"/api/v1/documents/{doc.pk}/status/").json()["latest_version"]["progress"]
+        == 100
+    )
+    assert client.delete(f"/api/v1/documents/{doc.pk}/").status_code == 204
+    assert not DocumentChunk.objects.exists()
+    assert not PendingObjectDeletion.objects.exists()
+
+
+def test_deduplication_and_repeat_processing(client):
+    first = upload_txt(client)
+    second = upload_txt(client)
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+    assert DocumentVersion.objects.count() == 1
+    version = DocumentVersion.objects.get()
+    process(version.pk)
+    ids = list(version.chunks.values_list("pk", flat=True))
+    process(version.pk)
+    assert list(version.chunks.values_list("pk", flat=True)) == ids
+
+
+def test_atomic_version_switch_and_failure(client):
+    result = upload_txt(client)
+    document = Document.objects.get(pk=result.json()["id"])
+    original = document.versions.get()
+    process(original.pk)
+    with patch("backend.core.documents.dispatch"):
+        result = client.post(
+            f"/api/v1/documents/{document.pk}/versions/",
+            {
+                "file": SimpleUploadedFile(
+                    "new.txt", b"Updated leave is 30 days.", content_type="text/plain"
+                )
+            },
+        )
+    assert result.status_code == 201
+    pending = document.versions.order_by("-number").first()
+    with patch("worker.tasks.embedding_provider", side_effect=ValueError("Invalid test data")):
+        ingest(str(pending.pk))
+    document.refresh_from_db()
+    assert document.active_version_id == original.pk
+    pending.refresh_from_db()
+    assert pending.status == "FAILED"
+    assert not pending.chunks.exists()
+    process(pending.pk)
+    document.refresh_from_db()
+    assert document.active_version_id == pending.pk
+
+
+@pytest.mark.parametrize("path", ["", "status/", "versions/1/download/"])
+def test_cross_tenant_document_denial(client, path):
+    response = upload_txt(client)
+    document = Document.objects.get(pk=response.json()["id"])
+    foreign = Organization.objects.create(name="Other")
+    document.organization = foreign
+    document.save()
+    document.versions.update(organization=foreign)
+    assert client.get(f"/api/v1/documents/{document.pk}/{path}").status_code == 404
+    assert client.delete(f"/api/v1/documents/{document.pk}/").status_code == 404
+    assert client.get("/api/v1/documents/").json() == []
+
+
+def test_viewer_read_only(client, owner):
+    response = upload_txt(client)
+    Membership.objects.filter(user=owner).update(role="viewer")
+    assert client.get("/api/v1/documents/").status_code == 200
+    assert upload_txt(client, b"Other content").status_code == 403
+    assert client.delete(f"/api/v1/documents/{response.json()['id']}/").status_code == 403
+    assert client.post(f"/api/v1/documents/{response.json()['id']}/versions/").status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "mime"),
+    [
+        ("empty.txt", b"", "text/plain"),
+        ("fake.pdf", b"fake", "application/pdf"),
+        (
+            "fake.docx",
+            b"PKfake",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        ("evil.exe", b"executable", "application/octet-stream"),
+        ("binary.txt", b"\x00\xff", "text/plain"),
+        ("bad.txt", b"normal text", "application/pdf"),
+    ],
+)
+def test_invalid_uploads(client, name, data, mime):
+    result = client.post(
+        "/api/v1/documents/", {"file": SimpleUploadedFile(name, data, content_type=mime)}
+    )
+    assert result.status_code == 400
+    assert Document.objects.count() == 0
+
+
+def test_oversize_upload(client, settings):
+    settings.MAX_UPLOAD_BYTES = 4
+    assert upload_txt(client, b"12345").status_code == 400
+
+
+def test_document_quota(client, settings):
+    settings.MAX_DOCUMENTS = 1
+    assert upload_txt(client).status_code == 201
+    assert upload_txt(client, b"Another unique document").status_code == 400
+
+
+def test_constraint_rejects_duplicate_checksum(client):
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+    version.pk = None
+    version.number = 2
+    with pytest.raises(IntegrityError), transaction.atomic():
+        version.save()
+
+
+def test_cleanup_retries_after_filesystem_failure(client):
+    result = upload_txt(client)
+    with patch("backend.core.storage.LocalObjectStore.delete", side_effect=OSError):
+        assert client.delete(f"/api/v1/documents/{result.json()['id']}/").status_code == 204
+    assert PendingObjectDeletion.objects.count() == 1
+    cleanup()
+    assert PendingObjectDeletion.objects.count() == 0
+
+
+def test_delete_org_cleans_objects(client, org):
+    upload_txt(client)
+    assert client.delete(f"/api/v1/organizations/{org.pk}/").status_code == 204
+    assert Document.objects.count() == 0
+
+
+def test_pdf_pages_and_docx_sections():
+    stream = io.BytesIO()
+    canvas = Canvas(stream)
+    canvas.drawString(40, 700, "First page vacation rules.")
+    canvas.showPage()
+    canvas.drawString(40, 700, "Second page security rules.")
+    canvas.save()
+    pages = parse(stream.getvalue(), "pdf")
+    assert [p.page for p in pages] == [1, 2]
+    doc = DocxDocument()
+    doc.add_heading("Shipping", 1)
+    doc.add_paragraph("Shipping takes three days.")
+    stream = io.BytesIO()
+    doc.save(stream)
+    validate_bytes("a.docx", "", stream.getvalue(), 20 * 1024 * 1024)
+    passages = parse(stream.getvalue(), "docx")
+    assert passages[0].section == "Shipping"
+    assert passages[0].page is None
+
+
+def test_chunk_overlap_and_metadata():
+    result = chunk([Passage("one two three four five six seven", page=2)], 4, 1)
+    assert [p.text for p in result] == ["one two three four", "four five six seven"]
+    assert all(p.page == 2 for p in result)
+    with pytest.raises(ValueError):
+        chunk([], 4, 4)
+
+
+def test_hash_embeddings_repeatable_and_fixed_dimensions():
+    provider = DemoEmbedding()
+    a = provider.embed(["vacation leave", "vacation leave", "shipping"])
+    assert a[0] == a[1] and a[0] != a[2]
+    assert len(a[0]) == 1536
+    assert sum(v * v for v in a[0]) == pytest.approx(1)
+
+
+def test_retry_budget_terminal_failure(client):
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+    version.job.attempts = 4
+    version.job.save()
+    process(version.pk)
+    version.refresh_from_db()
+    assert version.status == "FAILED"
+
+
+def test_transient_retry_is_bounded(client):
+    from celery.exceptions import Retry
+
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+    with (
+        patch("worker.tasks.embedding_provider", side_effect=TimeoutError),
+        patch.object(ingest, "retry", side_effect=Retry) as retry,
+    ):
+        with pytest.raises(Retry):
+            ingest(str(version.pk))
+        assert retry.call_args.kwargs["countdown"] == 2
+    version.refresh_from_db()
+    assert version.status == "QUEUED"
+
+
+def test_downgrade_during_embedding_blocks_publication(client, org, owner):
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+
+    class RevokingProvider(DemoEmbedding):
+        def embed(self, texts):
+            Membership.objects.filter(organization=org, user=owner).update(role="viewer")
+            return super().embed(texts)
+
+    with patch("worker.tasks.embedding_provider", return_value=RevokingProvider()):
+        process(version.pk)
+    version.refresh_from_db()
+    assert version.status == "FAILED"
+    assert not version.chunks.exists()
+    assert version.document.active_version_id is None
+
+
+def test_editor_can_retry_legacy_job_without_requester(client):
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+    job = version.job
+    job.requested_by = None
+    job.save()
+    process(version.pk)
+    version.refresh_from_db()
+    assert version.status == "FAILED"
+    response = client.post(f"/api/v1/documents/{version.document_id}/status/")
+    assert response.status_code == 200
+    process(version.pk)
+    version.refresh_from_db()
+    assert version.status == "READY"
+
+
+def test_polling_library_does_not_spend_upload_budget(client):
+    for _ in range(31):
+        assert client.get("/api/v1/documents/").status_code == 200
+    assert upload_txt(client).status_code == 201
+
+
+@pytest.mark.django_db(transaction=True)
+def test_recover_interrupted_index_once(client):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from backend.core.models import IngestionJob
+    from worker.tasks import recover_jobs
+
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+    DocumentVersion.objects.filter(pk=version.pk).update(status="PROCESSING")
+    IngestionJob.objects.filter(version=version).update(
+        attempts=1, progress=40, updated_at=timezone.now() - timedelta(minutes=6)
+    )
+    with patch("backend.core.documents.dispatch") as dispatch:
+        recover_jobs()
+        recover_jobs()
+        dispatch.assert_called_once_with(version.pk)
+    ingest(str(version.pk))
+    ingest(str(version.pk))
+    version.refresh_from_db()
+    assert version.status == "READY"
+    assert version.job.attempts == 2
+    assert version.chunks.count() == 1
+
+
+def test_redelivery_respects_terminal_failure(client):
+    upload_txt(client)
+    version = DocumentVersion.objects.get()
+    with patch("worker.tasks.embedding_provider", side_effect=ValueError("bad file")):
+        ingest(str(version.pk))
+    ingest(str(version.pk))
+    version.refresh_from_db()
+    assert version.status == "FAILED"
+    assert version.job.attempts == 1

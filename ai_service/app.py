@@ -1,0 +1,83 @@
+# ruff: noqa: E402
+import os
+from typing import Annotated
+
+import django
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.config.settings")
+django.setup()
+
+from django.db import close_old_connections, connection
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import StreamingResponse
+
+from ai_service.rag import answer_events, answer_question, citation, retrieve
+from ai_service.security import verify_context
+from packages.contracts import AnswerData, AskRequest
+
+app = FastAPI(
+    title="DocuMind internal intelligence API",
+    version="1.0.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
+
+
+def context(authorization: Annotated[str | None, Header()] = None):
+    close_old_connections()
+    try:
+        return verify_context(authorization)
+    finally:
+        connection.close()
+
+
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/readyz")
+def ready():
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception as exc:
+        raise HTTPException(503, "Database unavailable") from exc
+    finally:
+        connection.close()
+    return {"status": "ready"}
+
+
+@app.post("/internal/ask/", response_model=AnswerData)
+def ask(body: AskRequest, organization_id: Annotated[str, Depends(context)]):
+    try:
+        return answer_question(organization_id, body.question, body.top_k, body.document_ids)
+    finally:
+        connection.close()
+
+
+@app.post("/internal/search/")
+def search(body: AskRequest, organization_id: Annotated[str, Depends(context)]):
+    try:
+        chunks, degraded = retrieve(organization_id, body.question, body.top_k, body.document_ids)
+        return {"results": [citation(c).model_dump() for c in chunks], "degraded": degraded}
+    finally:
+        connection.close()
+
+
+@app.get("/internal/openapi.json")
+def schema(organization_id: Annotated[str, Depends(context)]):
+    return app.openapi()
+
+
+@app.post("/internal/ask/stream/")
+def stream_ask(body: AskRequest, organization_id: Annotated[str, Depends(context)]):
+    try:
+        events = answer_events(organization_id, body.question, body.top_k, body.document_ids)
+    finally:
+        connection.close()
+    return StreamingResponse(
+        (event.model_dump_json() + "\n" for event in events),
+        media_type="application/x-ndjson",
+    )
