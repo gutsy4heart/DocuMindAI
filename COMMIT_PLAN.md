@@ -6,7 +6,7 @@ Publishing and paid provider calls require explicit authorization.
 
 ## Next verification checkpoint
 
-1. Verify the next hosted CI run after publication. Run 51111417956 failed during checkout of a SHA-256 commit. Checkout v6.1.0 fetched that exact commit locally.
+1. Hosted run 51111938465 passed for af7988c after the checkout fix. Check subsequent hosted runs after publication.
 2. Profile common search terms and concurrent writes before increasing upload capacity. Use make profile-retrieval for the selective-query baseline.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
 4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming, versioned citations and workspace upload limits.
@@ -132,7 +132,7 @@ Publishing and paid provider calls require explicit authorization.
 
 - [ ] 099. Apply authenticated action throttles — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 100. Enforce demo usage quotas — accepted when implemented and verified in the security/reliability checkpoint.
-- [ ] 101. Validate production security settings — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 101. Validate production security settings — accepted when implemented and verified in the security/reliability checkpoint.
 - [ ] 102. Add request correlation logs — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 103. Protect private download headers — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 104. Bound decompression and parser work — accepted when implemented and verified in the security/reliability checkpoint.

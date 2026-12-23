@@ -1,6 +1,5 @@
 import uuid
 
-from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -14,6 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .demo import DEMO_EMAIL, demo_enabled
 from .models import Membership, Organization, User
 from .policy import org_member
 
@@ -41,7 +41,7 @@ class Csrf(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({"csrfToken": get_token(request), "demo_enabled": settings.DEBUG and settings.AI_MODE == "demo"})
+        return Response({"csrfToken": get_token(request), "demo_enabled": demo_enabled()})
 
 
 class Auth(APIView):
@@ -57,6 +57,8 @@ class Auth(APIView):
         data = serializer.validated_data
         email = data["email"].lower()
         if self.action == "register":
+            if email == DEMO_EMAIL:
+                raise ValidationError("This email address is reserved.")
             user = User(email=email, username=uuid.uuid4().hex, first_name=data["name"])
             try:
                 validate_password(data["password"], user)

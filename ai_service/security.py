@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core import signing
 from fastapi import HTTPException
 
+from backend.core.demo import permitted_memberships
 from backend.core.models import Membership
 
 SALT = "documind-internal-v1"
@@ -20,9 +21,15 @@ def verify_context(authorization):
         if not authorization or not authorization.startswith("Bearer "):
             raise ValueError("Missing context")
         data = signing.loads(authorization[7:], key=settings.INTERNAL_SECRET, salt=SALT, max_age=60)
-        membership = Membership.objects.filter(
-            user_id=data["user_id"], organization_id=data["organization_id"], user__is_active=True
-        ).first()
+        membership = (
+            permitted_memberships(Membership.objects)
+            .filter(
+                user_id=data["user_id"],
+                organization_id=data["organization_id"],
+                user__is_active=True,
+            )
+            .first()
+        )
         if membership is None:
             raise ValueError("Membership revoked")
         return str(membership.organization_id)

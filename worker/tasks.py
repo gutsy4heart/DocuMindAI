@@ -9,6 +9,7 @@ from django.db import InterfaceError, OperationalError, connection, transaction
 from django.utils import timezone
 from openai import APIConnectionError, APITimeoutError, InternalServerError, RateLimitError
 
+from backend.core.demo import permitted_memberships
 from backend.core.models import Document, DocumentChunk, DocumentVersion, IngestionJob, Membership
 from backend.core.storage import object_store
 from packages.processing import DocumentError, chunk
@@ -38,7 +39,7 @@ def embedding_provider():
 
 
 def can_index(organization_id, user_id, *, lock=False):
-    members = Membership.objects.filter(
+    members = permitted_memberships(Membership.objects).filter(
         organization_id=organization_id,
         user_id=user_id,
         user__is_active=True,

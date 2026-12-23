@@ -3,10 +3,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from backend.core.demo import DEMO_EMAIL, DEMO_USERNAME, demo_enabled
 from backend.core.documents import upload
 from backend.core.models import Membership, Organization, User
 
-DEMO_EMAIL = "demo@documind.local"
 DEMO_ORG = "cd758970-3201-4b09-9178-64bc288b214a"
 DEMO_PASSWORD = "Demo-DocuMind-2026!"
 
@@ -15,12 +15,12 @@ class Command(BaseCommand):
     help = "Create a local demo login and queue synthetic documents for indexing."
 
     def handle(self, *args, **options):
-        if not settings.DEBUG or settings.AI_MODE != "demo":
+        if not demo_enabled():
             raise CommandError("Demo seeding requires debug and demo mode.")
 
         with transaction.atomic():
             user, created = User.objects.get_or_create(
-                username="documind-demo-owner",
+                username=DEMO_USERNAME,
                 defaults={"email": DEMO_EMAIL, "first_name": "Alex"},
             )
             if created:

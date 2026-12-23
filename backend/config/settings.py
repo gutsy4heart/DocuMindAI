@@ -4,14 +4,24 @@ from pathlib import Path
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
+from backend.config.validation import validate_production
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 DEBUG = os.getenv("DOCUMIND_DEBUG", "true").lower() == "true"
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-this-before-deployment-documind")
 INTERNAL_SECRET = os.getenv("INTERNAL_SECRET", "dev-internal-change-this-before-deployment")
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,backend,testserver").split(",")
-CSRF_TRUSTED_ORIGINS = os.getenv(
+
+
+def csv_setting(name, development_default):
+    raw = os.getenv(name, development_default if DEBUG else "")
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+ALLOWED_HOSTS = csv_setting("ALLOWED_HOSTS", "localhost,127.0.0.1,backend,testserver")
+CSRF_TRUSTED_ORIGINS = csv_setting(
     "CSRF_TRUSTED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173"
-).split(",")
+)
+AUTHENTICATION_BACKENDS = ["backend.core.demo.WorkspaceBackend"]
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -129,13 +139,8 @@ if AI_MODE not in ("demo", "real"):
     raise ImproperlyConfigured("AI_MODE must be demo or real")
 if AI_MODE == "real" and not OPENAI_API_KEY:
     raise ImproperlyConfigured("Real mode requires a locally configured OPENAI_API_KEY")
-if not DEBUG and (
-    SECRET_KEY.startswith("dev-")
-    or INTERNAL_SECRET.startswith("dev-")
-    or len(SECRET_KEY) < 50
-    or len(INTERNAL_SECRET) < 32
-):
-    raise ImproperlyConfigured("Production requires strong unique application and internal secrets")
+if not DEBUG:
+    validate_production(SECRET_KEY, INTERNAL_SECRET, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

@@ -4,6 +4,8 @@
 
 Run the demo on a trusted development machine with synthetic documents only. The shared demo login is public, and users of that login can read and delete each other's uploads. The Compose profile binds the web gateway to localhost on port 8080, PostgreSQL to port 55432 and Redis to port 56379. Keep these development credentials and ports off public networks.
 
+The seeded login only works when both debug mode and demo mode are enabled. The same check applies to internal AI requests and indexing jobs for that identity. The switch to the workspace authentication backend requires existing users to sign in again. Use separate storage and databases for development and deployment. Changing modes does not erase demo records or remove other users.
+
 ## Access and trust
 
 - Django authenticates sessions and checks workspace membership. Owners manage members. Owners and editors can write documents. Viewers can read sources and ask questions. A workspace shares its question history, while saved document selections belong to an individual membership.
@@ -23,5 +25,7 @@ Django records pending file deletions in the database transaction and attempts r
 ## Before deployment
 
 Provide distinct strong application and internal signing secrets, disable debug mode, restrict allowed hosts and trusted origins, and terminate HTTPS at a trusted proxy. Replace the development database credentials and restrict database and broker access. Review tenant isolation, retention, backup restoration, document scanning and operational alerts before handling sensitive files. This profile has no database row-level security or per-document access lists.
+
+With `DOCUMIND_DEBUG=false`, set distinct random `SECRET_KEY` and `INTERNAL_SECRET` values (at least 50 and 32 characters respectively). Set `ALLOWED_HOSTS` to a comma-separated list of explicit hostnames. Leave `CSRF_TRUSTED_ORIGINS` empty for same-origin traffic or provide explicit HTTPS origins. Only a trusted gateway should set X-Forwarded-Proto. The local HTTP Compose proxy and development database credentials are unsuitable for deployment. Review HSTS subdomains and preload separately for the deployment domain.
 
 Report suspected exposure privately to the maintainer. Include a request ID and a reproduction using synthetic data. Omit passwords, cookies, service tokens and actual document contents.
