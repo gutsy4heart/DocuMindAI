@@ -1,95 +1,74 @@
-# DocuMind AI
+<p align="center"><strong>English</strong> · <a href="README.ru.md">Русский</a></p>
 
-DocuMind indexes private PDF, DOCX and TXT files for a shared workspace. Ask a question, inspect the cited passage and open the version that supplied it. Local demo mode retrieves passages and quotes them without calling an AI service outside your machine.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/documind.svg#still">
+  <img src="docs/documind.svg" width="100%" alt="DocuMind AI finds 28 September 2027 in a document and shows the same date in the answer">
+</picture>
 
-## Run the local demo
+# Find an answer in your documents
 
-Start Docker Desktop with Compose v2 on macOS or Docker Engine with Compose on Linux. From the repository root run:
+**DocuMind AI** lets you ask a question about the files you and your team keep together. It shows the relevant words from the document and links to the exact version they came from.
 
-```sh
-make demo
-```
+Imagine you need to renew a contract. You remember seeing two different deadlines. Which one should you put on your calendar?
 
-On systems without Make, run `docker compose up -d --build --wait` and then `docker compose exec -T backend python backend/manage.py seed_demo`. The migration container exits after applying the database schema. PostgreSQL, uploaded files and user accounts persist across restarts. Stop the stack with `docker compose stop`.
+## One question, two versions
 
-Open [the local workspace](http://localhost:8080) and choose **Explore demo workspace**. Use synthetic files only in this shared local login. Open **Documents** to see the handbook, returns policy and service agreement. Wait for **Ready**. In **Ask AI**, ask “What is the renewal notice deadline?” Check the cited agreement version and open the original. For a separate workspace, register a new account and create an organization.
+> **What is the renewal notice deadline?**
+>
+> The renewal notice deadline is **28 September 2027**.
+>
+> [Service Agreement · Version 2 · Renewal](demo_data/Service%20Agreement%20v2.txt)
 
-Upload a PDF, DOCX or TXT file through Documents. To add a revision, open the document and select **Upload new version**. The last successfully indexed version remains searchable while the worker processes the new upload.
+You can check this example right here. [The first agreement](demo_data/Service%20Agreement%20v1.txt) says **14 September**. The revised agreement moved the deadline by two weeks. The **Version 2** label tells you which file supports the answer.
 
-## Project layout
+[![DocuMind showing the renewal question, answer and supporting passage. Click to enlarge.](docs/screenshots/demo-answer.png)](docs/screenshots/demo-answer.png)
 
-| Directory | Responsibility |
-| --- | --- |
-| `backend/config/` | Django settings and service entry points |
-| `backend/core/` | Models, permissions, storage, migrations and management commands |
-| `backend/core/views/` | HTTP handlers for accounts, documents, questions and service checks |
-| `ai_service/` | FastAPI, retrieval and evidence-based answers |
-| `worker/` | Celery jobs and parser subprocesses |
-| `packages/` | Shared data contracts, parsing and provider adapters |
-| `frontend/src/` | React app shell, pages, components, shared utilities and styles |
-| `tests/` and `frontend/e2e/` | Python integration tests and browser workflows |
-| `demo_data/` and `evals/` | Synthetic files and offline retrieval evaluations |
-| `scripts/` and `docs/` | Disposable test environments and technical documentation |
+## What else can you ask?
 
-Use `make clean` to remove local Python caches, coverage output, browser test output and frontend builds. Dependencies, environment settings, stored documents and evaluation reports remain in place. Graphify output stays local under `graphify-out/`.
+| Ask about… | Try this question in the demo | Check the answer |
+| --- | --- | --- |
+| Time off | How many days of annual leave do full-time employees receive? | [24 days per calendar year](demo_data/Employee%20Handbook.txt) |
+| Returns | How long do customers have to return an unused item? | [30 days from delivery](demo_data/Returns%20Policy.txt) |
+| Contracts | Who should I send the notice to? | [The contract administrator](demo_data/Service%20Agreement%20v2.txt) |
 
-## Services and configuration
+Search all your files or pick just the ones you need. You can save a group of files for next time. Your team can see the questions asked in the workspace. Your saved groups are personal.
 
-The React client accesses Django through Nginx. Django owns memberships, sessions, file versions and questions. Celery indexes files into PostgreSQL with pgvector. The internal FastAPI service retrieves evidence using signed workspace context. The local profile uses Redis and a Docker volume for files.
+## Try it on your computer
 
-The default is `AI_MODE=demo`. To enable the OpenAI adapter intentionally, copy `.env.example` to `.env`, set `AI_MODE=real`, configure `OPENAI_API_KEY` locally and recreate services. Real mode sends document text to the configured provider for embeddings and selected evidence for generation. Retrieval requires the same embedding fingerprint as ingestion.
+The demo comes with the three sample documents above. **No paid AI account or API key is needed.** In demo mode, DocuMind finds and quotes passages on your computer. If it cannot find enough evidence, it tells you.
 
-## Refresh embeddings after a provider or model change
+> **Use fictional information only.** Anyone using the shared demo login can read the question history and open or delete uploaded files.
 
-Run this from a trusted operator shell with the UUID of the organization and the numeric ID of an active owner or editor. The command checks the specified account's membership. Shell access is privileged.
+### 1. Start the demo
 
-```sh
-docker compose exec -T backend python backend/manage.py reindex \
-  --organization "$ORG_UUID" --user-id "$USER_ID" --dry-run
-```
-
-The preview lists active ready versions whose embedding fingerprint differs from the configured provider. Add `--document "$DOCUMENT_UUID"` to limit the selection or `--force` to include matching fingerprints. Remove `--dry-run` to run synchronously. In real mode this sends passage text to the embedding provider and can incur charges.
-
-Each version commits independently. The command checks the retained file checksum and passage boundaries, then updates vectors in place to preserve citation links. It stops on the first failure. Resolve the error and rerun to skip completed versions. A change in chunk boundaries requires a separate migration.
-
-## Local verification
-
-With PostgreSQL and Redis running, use the locked Python dependencies for the backend checks.
+1. Install and open Docker Desktop, which runs the parts of the app together. On Linux, Docker Engine with Compose v2 also works.
+2. On the project's GitHub page, choose **Code → Download ZIP**. Unzip the file and find the folder containing `docker-compose.yml`. Right-click that folder and choose **New Terminal at Folder** on macOS or **Open in Terminal** on Windows 11.
+3. Copy these commands into the terminal, one at a time. The first run needs an internet connection to download the software.
 
 ```sh
-uv sync --frozen
-uv run --frozen ruff check .
-uv run --frozen mypy
-uv run --frozen python backend/manage.py makemigrations --check --dry-run
-uv run --frozen pytest --cov=backend.core --cov=ai_service --cov=worker --cov=packages
+docker compose up -d --build --wait
+docker compose exec -T backend python backend/manage.py seed_demo
 ```
 
-## Validation and release status
+If you have Make, `make demo` runs both steps.
 
-Run `make test` with uv and Python 3.12 available. Run `npm ci && npm run build` inside `frontend/` to type-check and build the UI. With the seeded demo running, run `npx playwright install chromium` once and then `npm run test:e2e` inside `frontend/` to check upload, indexing, versioned citations, saved collections, streaming and deletion.
+### 2. Check an answer
 
-### Local verification on December 23, 2026
+1. Open [DocuMind on this computer](http://localhost:8080) and choose **Explore demo workspace**.
+2. Open **Documents** and wait for **Ready** next to the agreement.
+3. In **Ask AI**, enter `What is the renewal notice deadline?` and select **Ask question**.
+4. Look for **Version 2** under the answer. Open the source and check the date in **Renewal**. The sample keeps its original name, **Service Agreement v1**, even after a revision.
 
-A clean export of the tracked source installed dependencies from both lockfiles. Ruff, mypy, Django checks, migration consistency and the frontend production build passed. PostgreSQL and Redis were available locally for pytest. The multi-user workflow and worker recovery checks each created fresh databases in disposable Compose projects.
+### 3. Try another file
 
-| Check | Result |
-| --- | --- |
-| Python tests | 126 passed with one Starlette test-client deprecation warning |
-| Statement coverage | 92% across backend.core, ai_service, worker and packages (1,456 statements, 112 missed) |
-| Chromium | 7 seeded scenarios and 1 isolated two-user scenario passed |
-| Offline retrieval | 40 of 40 passed, 30 valid citations, 10 correct abstentions, zero workspace isolation failures |
-| Local retrieval and response time | Median 3 ms and p95 6 ms on the synthetic corpus, excluding HTTP and ingestion |
-| Worker recovery | Solo and prefork redelivery checks passed |
-| Service probes | Django and FastAPI health and readiness returned HTTP 200, as did the Nginx health endpoint |
+In **Documents**, upload a **PDF**, **Word document (.docx)** or **plain text file (.txt)**. For a scanned PDF, check that you can select the text first. Image-only pages need text recognition before upload.
 
-These results cover local demo mode. Paid provider calls, production load and deployment-specific TLS settings remain unverified. The [previous hosted CI run](https://github.com/gutsy4heart/DocuMindAI/actions/runs/51342666555) covered commit `2a2ebe9`.
+When a file changes, open it and choose **Upload new version**. The previous version stays searchable until the new one is ready. For a separate space, register an account and create an organization.
 
-See the [HTTP API and examples](docs/API.md), [security and retention](SECURITY.md), [delivery checklist](COMMIT_PLAN.md), [service architecture](docs/ARCHITECTURE.md) and [design decisions](docs/adr/001-architecture.md). Version comparison, deadline reminders, billing, enterprise evaluations and database row-level security are outstanding.
+To stop the app, run `docker compose stop`. Files and accounts stay on your computer. Run `docker compose start` to return.
 
-Run `make test-workspace` from the project root after installing the frontend dependencies and Chromium. This launches an isolated Compose project on a temporary loopback port and uses two browser sessions to check registration, login, workspace switching, feedback privacy, dashboard counts and role changes. The script removes its temporary containers and volumes on exit. Compose must support `!reset` and `!override`.
+## For developers and administrators
 
-Run `make test-worker-recovery` with Docker Compose supporting `!reset`. The check creates a separate project with disposable volumes, kills a solo Celery worker before publication, advances the job age and invokes the recovery sweep. It also kills a child of a two-process prefork worker while publication is blocked, leaving the parent and Redis running. A redelivered task that finds the old session lock schedules a fresh check after five seconds. The periodic sweep remains available if the lock persists. Both scenarios verify that the second attempt publishes exactly one chunk before removing the test project.
+The default setting is `AI_MODE=demo`. Switching to `AI_MODE=real` sends document text and questions to the configured AI provider and may incur charges. Review [security and retention](SECURITY.md) before using real data.
 
-![Demo answer with a source link to the second agreement revision](docs/screenshots/demo-answer.png)
-
-Use the source selector in Ask AI to narrow a question to specific indexed documents. Run `make eval-demo` for the 40-case offline retrieval check. See [evaluation methodology](docs/AI_EVALUATION.md).
+[Setup, reindexing and test results](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [HTTP API](docs/API.md) · [Answer evaluation](docs/AI_EVALUATION.md) · [Apache 2.0 license](LICENSE)

@@ -1,0 +1,57 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 260" width="1000" height="260" role="img" aria-labelledby="title">
+  <title id="title">DocuMind AI · PDF, DOCX, TXT → 28.09.2027</title>
+  <defs>
+    <linearGradient id="forest" x2="1" y2=".55">
+      <stop stop-color="#102e2a"/>
+      <stop offset="1" stop-color="#205449"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1.1" fill="#dcf9db" opacity=".17"/>
+    </pattern>
+    <style>
+      text { font-family: 'Segoe UI', Arial, sans-serif; font-weight: 700 }
+      @media (prefers-reduced-motion: no-preference) {
+        .mark { transform-origin: 552px 138px; animation: mark 6s ease-in-out infinite }
+        .trail { animation: flow 6s linear infinite }
+        .result { animation: lift 6s ease-in-out infinite }
+        .star { transform-origin: 926px 60px; animation: shine 6s ease-in-out infinite }
+      }
+      @keyframes mark { 0%, 100% { transform: scaleX(.04) } 24%, 86% { transform: scaleX(1) } }
+      @keyframes flow { to { stroke-dashoffset: -96 } }
+      @keyframes lift { 0%, 30%, 90%, 100% { transform: translateY(4px) } 48%, 72% { transform: translateY(-5px) } }
+      @keyframes shine { 0%, 34%, 80%, 100% { transform: scale(.55) } 49% { transform: scale(1.12) rotate(45deg) } }
+      svg:target * { animation: none }
+    </style>
+  </defs>
+  <rect width="1000" height="260" rx="24" fill="url(#forest)"/>
+  <path d="M450 0h526q24 0 24 24v212q0 24-24 24H450Z" fill="url(#dots)"/>
+  <g fill="none" stroke="#a4dfbe" opacity=".17">
+    <circle cx="750" cy="130" r="185"/>
+    <circle cx="750" cy="130" r="232"/>
+    <circle cx="750" cy="130" r="279"/>
+  </g>
+  <text x="46" y="137" fill="#fffdf4" font-size="72" letter-spacing="-3">DocuMind</text>
+  <rect x="393" y="85" width="62" height="54" rx="14" fill="#d0eaa2"/>
+  <text x="424" y="124" text-anchor="middle" fill="#153d34" font-size="36">AI</text>
+  <g fill="#c0dfcf" font-size="19" letter-spacing="3">
+    <text x="53" y="184">PDF</text>
+    <text x="147" y="184">DOCX</text>
+    <text x="260" y="184">TXT</text>
+    <circle cx="124" cy="177" r="3"/><circle cx="236" cy="177" r="3"/>
+  </g>
+  <rect x="524" y="52" width="139" height="165" rx="13" fill="#77ae95" transform="rotate(-10 594 134)"/>
+  <path d="M548 41h88l39 39v115q0 13-13 13H548q-13 0-13-13V54q0-13 13-13" fill="#fffdf3"/>
+  <path d="M636 41v28q0 11 11 11h28" fill="#b4d7ca"/>
+  <path d="M555 70h51" stroke="#215248" stroke-width="9" stroke-linecap="round"/>
+  <path d="M555 98h95m-95 15h72m-72 50h95m-95 15h58" stroke="#b3c9be" stroke-width="6" stroke-linecap="round"/>
+  <rect class="mark" x="549" y="126" width="111" height="24" rx="6" fill="#c2ed82"/>
+  <text x="555" y="144" font-size="17" fill="#173d34">28.09.2027</text>
+  <path class="trail" d="M660 138h89" stroke="#d0eaa2" stroke-width="3" stroke-dasharray="8 8"/>
+  <g class="result">
+    <path d="M750 87h193q14 0 14 14v68q0 14-14 14H770l-29 18v-19q-5-3-5-13v-68q0-14 14-14" fill="#d0eaa2"/>
+    <circle cx="768" cy="135" r="16" fill="#173d34"/>
+    <path d="m761 135 5 5 9-11" fill="none" stroke="#d0eaa2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="794" y="144" fill="#173d34" font-size="26">28.09.2027</text>
+  </g>
+  <path class="star" fill="#ffeba8" d="M926 40q2 18 20 20-18 2-20 20-2-18-20-20 18-2 20-20"/>
+</svg>
