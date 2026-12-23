@@ -1,0 +1,269 @@
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 238px;
+  background: #fff;
+  border-right: 1px solid var(--line);
+  padding: 30px 21px 18px;
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+}
+.brand-link {
+  margin: 0 5px 34px;
+}
+.workspace-switch {
+  padding: 11px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.workspace-avatar {
+  width: 31px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: #eef1e8;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: #65806a;
+}
+.workspace-switch label {
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+.workspace-switch label > span {
+  font-size: 8px;
+  color: #889283;
+  letter-spacing: 1px;
+}
+.workspace-switch select {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 650;
+  border: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  border-radius: 0;
+}
+.nav-caption {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: #9aa291;
+  margin: 30px 13px 13px;
+  font-weight: 500;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 13px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #768174;
+}
+nav a svg {
+  stroke-width: 1.6;
+}
+nav a.active {
+  background: #edf2e7;
+  color: #284e36;
+  font-weight: 650;
+}
+nav a:hover {
+  background: #f4f6ef;
+}
+.nav-new {
+  font-size: 8px;
+  background: #e8eedf;
+  color: #6b845a;
+  padding: 3px 6px;
+  border-radius: 4px;
+  margin-left: auto;
+}
+.new-workspace {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 19px 13px;
+  margin-top: 19px;
+  color: #899382;
+  font-size: 11px;
+}
+.sidebar-bottom {
+  margin-top: auto;
+  padding-top: 30px;
+}
+.sidebar-note {
+  padding: 16px 13px;
+  background: #f6f7f1;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+.sidebar-note > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.sidebar-note svg {
+  flex-shrink: 0;
+  color: #68825e;
+}
+.sidebar-note strong {
+  font-size: 10px;
+  line-height: 1.6;
+  font-weight: 650;
+}
+.sidebar-note p {
+  font-size: 10px;
+  line-height: 1.8;
+  margin: 10px 0 12px;
+}
+.sidebar-note a {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.user-button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 19px 0 0;
+  background: none;
+  text-align: left;
+}
+.user-button > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+.user-button strong {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-button small {
+  text-transform: capitalize;
+  font-size: 9px;
+}
+.user-button > svg {
+  margin-left: auto;
+  color: #8a9385;
+  flex-shrink: 0;
+}
+.main-shell {
+  margin-left: 238px;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  height: 71px;
+  border-bottom: 1px solid var(--line);
+  background: #fcfcf9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 39px;
+}
+.breadcrumb {
+  display: flex;
+  gap: 15px;
+  font-size: 11px;
+  color: #949a90;
+}
+.breadcrumb strong {
+  color: #56644f;
+  font-weight: 500;
+}
+.breadcrumb > span {
+  color: #c2c8bc;
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.private-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #87937e;
+}
+.mobile-toggle {
+  display: none;
+}
+main {
+  padding: 24px 38px 40px;
+  max-width: 1600px;
+  width: 100%;
+  margin: auto auto 0;
+  flex: 1;
+}
+.mode-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: #778368;
+  margin-bottom: 30px;
+  min-height: 20px;
+}
+.mode-banner > svg {
+  color: #92a375;
+}
+.mode-banner strong {
+  font-weight: 600;
+  color: #647854;
+}
+.mode-banner a {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 10px;
+  color: #6e825a;
+  white-space: nowrap;
+}
+.page-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 27px;
+}
+.page-title p {
+  margin: 0;
+  font-size: 12px;
+}
+.page-title .primary {
+  font-size: 11px;
+  padding: 11px 14px;
+}

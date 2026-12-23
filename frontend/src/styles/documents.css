@@ -1,0 +1,350 @@
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 11px;
+}
+th {
+  font-size: 9px;
+  color: #929b89;
+  font-weight: 500;
+  background: #fafbf7;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+td {
+  padding: 17px 20px;
+  border-bottom: 1px solid #eff1ea;
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+td:last-child {
+  padding-left: 0;
+  padding-right: 15px;
+}
+.document-name {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+  max-width: 350px;
+}
+.document-name > span:last-child {
+  overflow: hidden;
+}
+.document-name strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+  max-width: 250px;
+}
+.document-name small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 8px;
+  margin-top: 5px;
+  color: #929b89;
+}
+.document-name small > span {
+  color: #b3baab;
+}
+.file-icon {
+  width: 34px;
+  height: 39px;
+  background: #eef2e8;
+  color: #829872;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.file-icon.pdf {
+  background: #f6eee8;
+  color: #bb927e;
+}
+.file-icon svg {
+  stroke-width: 1.5;
+}
+.muted {
+  color: #87917e;
+  font-size: 10px;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #f1f3eb;
+  color: #8a937d;
+  padding: 4px 8px;
+  font-size: 9px;
+  border-radius: 5px;
+}
+.status > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-ready {
+  background: #eef5e8;
+  color: #6a8654;
+}
+.status-failed {
+  background: #fff0e9;
+  color: #a45c46;
+}
+.status-processing,
+.status-queued {
+  background: #f8f2df;
+  color: #9b8b54;
+}
+.recent .table-wrap th:nth-child(3),
+.recent .table-wrap td:nth-child(3) {
+  display: none;
+}
+.recent .document-name strong {
+  max-width: 185px;
+}
+.recent td,
+.recent th {
+  padding-left: 20px;
+  padding-right: 12px;
+}
+.start-panel {
+  padding: 23px;
+}
+.round-icon {
+  background: #f1f4e8;
+  color: #7b9865;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+}
+.start-panel h2 {
+  font-size: 16px;
+  margin: 16px 0 8px;
+}
+.start-panel > p {
+  font-size: 11px;
+  line-height: 1.7;
+  margin-bottom: 18px;
+}
+.start-panel > a {
+  font-size: 10px;
+  line-height: 1.6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  color: #76866a;
+}
+.start-panel > a svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.source-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+  color: #98a18d;
+  font-size: 9px;
+}
+.dropzone {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border: 1px dashed #bacbb0;
+  background: #f0f4e9;
+  padding: 28px 30px;
+  border-radius: 10px;
+  margin-bottom: 26px;
+}
+.dropzone.dragging {
+  background: #e0eccd;
+  border-color: #77946a;
+}
+.dropzone > div:nth-child(2) {
+  flex: 1;
+}
+.dropzone strong {
+  font-size: 13px;
+}
+.dropzone p {
+  font-size: 10px;
+  margin: 7px 0 0;
+}
+.upload-icon {
+  width: 51px;
+  height: 51px;
+  border-radius: 12px;
+  background: #e3ebd8;
+  display: grid;
+  place-items: center;
+  color: #7d9669;
+}
+.dropzone .secondary {
+  font-size: 11px;
+}
+.document-toolbar {
+  padding: 17px 22px;
+}
+.tabs {
+  display: flex;
+  gap: 22px;
+}
+.tabs button {
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  font-size: 11px;
+  color: #8e9886;
+}
+.tabs button.selected {
+  color: #3a5d3e;
+  font-weight: 600;
+}
+.tabs span {
+  font-size: 9px;
+  padding: 3px 5px;
+  background: #edf2e4;
+  border-radius: 4px;
+  margin-left: 4px;
+}
+.search-input {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  padding: 0 10px;
+  border-radius: 6px;
+  max-width: 220px;
+  color: #96a08e;
+}
+.search-input input {
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+  padding: 9px 3px;
+  min-width: 0;
+}
+.table-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 15px 22px;
+  border-top: 1px solid var(--line);
+  color: #9aa38f;
+  font-size: 9px;
+}
+.table-footer > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 20px 80px #193b3433;
+  width: 660px;
+  max-width: calc(100vw - 32px);
+  max-height: 90vh;
+  padding: 27px;
+  color: #293c35;
+}
+dialog::backdrop {
+  background: #18392f66;
+  backdrop-filter: blur(3px);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.modal-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.version {
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+}
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.version-row > div {
+  flex: 1;
+}
+.version-row strong {
+  font-size: 12px;
+}
+.version-row small {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+}
+.version-bottom {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  gap: 10px;
+}
+.version-bottom small {
+  font-size: 10px;
+}
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.modal-actions .danger {
+  margin-left: auto;
+}
+.file-label {
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.file-label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--green);
+  margin-top: 15px;
+}
+.mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #edf2e6;
+  border: 1px solid #e0e8d5;
+  color: #7d916a;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 10px;
+  white-space: nowrap;
+}

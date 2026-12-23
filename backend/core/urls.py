@@ -1,8 +1,6 @@
 from django.urls import path
 
-from . import auth_views as auth
-from . import document_views as documents
-from . import rag_views as rag
+from .views import auth, documents, rag
 
 urlpatterns = [
     path("auth/csrf/", auth.Csrf.as_view()),

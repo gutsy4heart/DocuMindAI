@@ -109,7 +109,7 @@ def test_public_ask_history_and_feedback(client, indexed, org):
     def local_call(path, user, organization, body):
         return answer_question(str(organization.pk), body.question, body.top_k).model_dump()
 
-    with patch("backend.core.rag_views.internal_call", side_effect=local_call):
+    with patch("backend.core.views.rag.internal_call", side_effect=local_call):
         result = client.post("/api/v1/ask/", {"question": "annual leave"}, format="json")
         assert result.status_code == 201
         answer_id = result.json()["id"]
@@ -131,7 +131,7 @@ def test_public_ask_history_and_feedback(client, indexed, org):
 
 def test_public_history_and_feedback_isolation(client, indexed, org, owner):
     with patch(
-        "backend.core.rag_views.internal_call",
+        "backend.core.views.rag.internal_call",
         return_value=answer_question(str(org.pk), "annual leave").model_dump(),
     ):
         result = client.post("/api/v1/ask/", {"question": "annual leave"}, format="json")
@@ -198,7 +198,7 @@ def test_provider_failure_degrades_explicitly(indexed, org, settings):
 def test_foreign_citation_rejected_on_persistence(client, indexed, org):
     result = answer_question(str(org.pk), "annual leave").model_dump()
     result["citations"][0]["chunk_id"] = "00000000-0000-0000-0000-000000000000"
-    with patch("backend.core.rag_views.internal_call", return_value=result):
+    with patch("backend.core.views.rag.internal_call", return_value=result):
         response = client.post("/api/v1/ask/", {"question": "annual leave"}, format="json")
     assert response.status_code == 201
     assert response.json()["insufficient_evidence"]
@@ -216,7 +216,7 @@ def test_unavailable_service_returns_safe_error(client, indexed):
     import httpx
 
     with patch(
-        "backend.core.rag_views.httpx.post", side_effect=httpx.ConnectError("private failure")
+        "backend.core.views.rag.httpx.post", side_effect=httpx.ConnectError("private failure")
     ):
         result = client.post("/api/v1/ask/", {"question": "annual leave"}, format="json")
     assert result.status_code == 503
@@ -303,7 +303,7 @@ def test_stream_drops_out_of_scope_preview_and_interrupted_answer(client, indexe
     from uuid import uuid4
 
     chunk = indexed.versions.get().chunks.get()
-    with patch("backend.core.rag_views.httpx.stream") as stream:
+    with patch("backend.core.views.rag.httpx.stream") as stream:
         response = stream.return_value.__enter__.return_value
         response.iter_lines.return_value = [
             GeneratedAnswer(answer="private", chunk_ids=[str(chunk.pk)]).model_dump_json()
@@ -341,7 +341,7 @@ def test_concurrent_question_limit(client, org, settings):
 
     result = answer_question(str(org.pk), "annual leave")
     with (
-        patch("backend.core.rag_views.internal_call", return_value=result.model_dump()),
+        patch("backend.core.views.rag.internal_call", return_value=result.model_dump()),
         ThreadPoolExecutor(2) as pool,
     ):
         requests = [pool.submit(submit) for _ in range(2)]
@@ -365,7 +365,7 @@ def test_answer_requires_current_verifiable_evidence(client, indexed, org, probl
     else:
         indexed.versions.update(embedding_fingerprint="different-model")
 
-    with patch("backend.core.rag_views.internal_call", return_value=result):
+    with patch("backend.core.views.rag.internal_call", return_value=result):
         response = client.post("/api/v1/ask/", {"question": "annual leave"}, format="json")
     assert response.status_code == 201
     assert response.json()["answer"] == ABSTENTION
@@ -378,7 +378,7 @@ def test_answer_requires_current_verifiable_evidence(client, indexed, org, probl
 def test_public_retrieval_defaults_and_overrides(client, org, settings, route):
     settings.TOP_K = 3
     endpoint = f"/api/v1/{route}/"
-    with patch("backend.core.rag_views.internal_call") as service:
+    with patch("backend.core.views.rag.internal_call") as service:
         service.return_value = (
             answer_question(org.pk, "annual leave").model_dump()
             if route == "ask"
@@ -407,7 +407,7 @@ def test_search_correlates_service_logs_without_question(client, org, caplog):
         def forward(url, **kwargs):
             return service.post("/internal/search/", json=kwargs["json"], headers=kwargs["headers"])
 
-        with patch("backend.core.rag_views.httpx.post", side_effect=forward):
+        with patch("backend.core.views.rag.httpx.post", side_effect=forward):
             response = client.post(
                 "/api/v1/search/", {"question": "private fixture"}, format="json"
             )
@@ -430,7 +430,7 @@ def test_throttle_shares_ask_and_search_budget_without_blocking_reads(client, mo
     from rest_framework.throttling import ScopedRateThrottle
 
     monkeypatch.setitem(ScopedRateThrottle.THROTTLE_RATES, "ask", "1/min")
-    with patch("backend.core.rag_views.internal_call", return_value={"results": []}) as call:
+    with patch("backend.core.views.rag.internal_call", return_value={"results": []}) as call:
         body = {"question": "annual leave"}
         assert client.post("/api/v1/search/", body, format="json").status_code == 200
         limited = client.post("/api/v1/ask/", body, format="json")
@@ -467,7 +467,7 @@ def test_history_returns_only_personal_vote_and_batches_sources(
     other = User.objects.create_user(username="reader", email="reader@example.test")
     Membership.objects.create(user=other, organization=org, role="viewer")
     with patch(
-        "backend.core.rag_views.internal_call",
+        "backend.core.views.rag.internal_call",
         return_value=answer_question(str(org.pk), "annual leave").model_dump(),
     ):
         for _ in range(3):

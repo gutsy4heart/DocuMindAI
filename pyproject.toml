@@ -23,7 +23,7 @@ addopts = "-q --strict-markers"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-exclude = ["backend/core/migrations"]
+extend-exclude = ["backend/core/migrations", "private_learning"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

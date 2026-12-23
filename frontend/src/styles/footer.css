@@ -1,0 +1,23 @@
+footer {
+  display: flex;
+  gap: 10px;
+  font-size: 9px;
+  color: #a1aa98;
+  padding: 21px 38px;
+  border-top: 1px solid var(--line);
+  margin: 0 38px;
+  padding-left: 0;
+  padding-right: 0;
+}
+.footer-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.green-dot {
+  height: 4px;
+  width: 4px;
+  background: #97b978;
+  border-radius: 50%;
+}

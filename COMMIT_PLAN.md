@@ -6,7 +6,7 @@ Publishing and paid provider calls require explicit authorization.
 
 ## Next verification checkpoint
 
-1. Hosted run 51340679748 passed for fa69c83. Check subsequent hosted runs after publication.
+1. Hosted run 51342666555 passed for 2a2ebe9. Check subsequent hosted runs after publication.
 2. Profile common search terms and concurrent writes before increasing upload capacity. Use make profile-retrieval for the selective-query baseline.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
 4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming, versioned citations, workspace limits, mobile navigation and keyboard focus.
@@ -18,15 +18,15 @@ Publishing and paid provider calls require explicit authorization.
 - [x] 001. Record product acceptance criteria — accepted when implemented and verified in the foundation checkpoint.
 - [x] 002. Initialize ignore rules and safe environment defaults — accepted when implemented and verified in the foundation checkpoint.
 - [x] 003. Lock Python dependencies — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 004. Lock frontend dependencies — accepted when implemented and verified in the foundation checkpoint.
+- [x] 004. Lock frontend dependencies — accepted when implemented and verified in the foundation checkpoint.
 - [x] 005. Define service boundaries ADR — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 006. Configure PostgreSQL pgvector service — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 007. Configure Redis and worker services — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 008. Add API health and readiness checks — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 009. Containerize Python services — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 010. Containerize frontend reverse proxy — accepted when implemented and verified in the foundation checkpoint.
-- [ ] 011. Add developer Make targets — accepted when implemented and verified in the foundation checkpoint.
-- [~] 012. Add CI quality gates — accepted when implemented and verified in the foundation checkpoint.
+- [x] 006. Configure PostgreSQL pgvector service — accepted when implemented and verified in the foundation checkpoint.
+- [x] 007. Configure Redis and worker services — accepted when implemented and verified in the foundation checkpoint.
+- [x] 008. Add API health and readiness checks — accepted when implemented and verified in the foundation checkpoint.
+- [x] 009. Containerize Python services — accepted when implemented and verified in the foundation checkpoint.
+- [x] 010. Containerize frontend reverse proxy — accepted when implemented and verified in the foundation checkpoint.
+- [x] 011. Add developer Make targets — accepted when implemented and verified in the foundation checkpoint.
+- [x] 012. Add CI quality gates — accepted when implemented and verified in the foundation checkpoint.
 
 ## auth/tenancy
 

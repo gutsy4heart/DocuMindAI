@@ -1,0 +1,539 @@
+@media (min-width: 1500px) {
+  main {
+    padding-top: 30px;
+  }
+  .hero {
+    min-height: 290px;
+  }
+  .hero-copy {
+    padding: 40px;
+  }
+  .hero h2 {
+    font-size: 34px;
+  }
+  .knowledge-art {
+    max-width: 430px;
+  }
+  .art-file-two {
+    right: 65px;
+  }
+  .art-core {
+    left: 140px;
+  }
+  .orbit {
+    left: 60px;
+  }
+  .orbit-two {
+    left: 15px;
+  }
+  .art-file-one {
+    left: 60px;
+  }
+  .art-label {
+    left: 80px;
+  }
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr) 315px;
+  }
+}
+@media (max-width: 1200px) {
+  .sidebar {
+    width: 215px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .main-shell {
+    margin-left: 215px;
+  }
+  .topbar {
+    padding: 0 25px;
+  }
+  main {
+    padding: 22px 25px 35px;
+  }
+  .page-title h1 {
+    font-size: 26px;
+  }
+  .hero-copy {
+    padding: 28px;
+  }
+  .hero h2 {
+    font-size: 25px;
+  }
+  .knowledge-art {
+    min-width: 230px;
+  }
+  .art-core {
+    left: 85px;
+  }
+  .art-file-one {
+    left: 10px;
+  }
+  .art-file-two {
+    right: 15px;
+  }
+  .art-label {
+    left: 15px;
+  }
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+  .start-panel {
+    display: none;
+  }
+  .mode-banner > span {
+    max-width: 460px;
+  }
+  .stats {
+    gap: 10px;
+  }
+  .stat {
+    padding: 17px 14px;
+  }
+  .ask-layout {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    gap: 18px;
+  }
+  .question-form {
+    padding: 20px;
+  }
+  .document-toolbar {
+    flex-wrap: wrap;
+  }
+  .settings-panel {
+    padding: 22px;
+  }
+  .auth-story {
+    padding: 38px;
+  }
+  .story-copy h1 {
+    font-size: 39px;
+  }
+}
+@media (max-width: 950px) {
+  .sidebar {
+    width: 190px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .main-shell {
+    margin-left: 190px;
+  }
+  .brand {
+    font-size: 19px;
+    gap: 7px;
+  }
+  .brand-ai {
+    font-size: 8px;
+  }
+  .brand-icon {
+    width: 32px;
+    height: 35px;
+  }
+  .sidebar-note {
+    padding: 13px 9px;
+  }
+  .page-title {
+    align-items: flex-start;
+  }
+  .page-title h1 {
+    font-size: 25px;
+  }
+  .page-title .primary {
+    font-size: 10px;
+    padding: 10px;
+  }
+  .mode-banner > span {
+    display: none;
+  }
+  .hero h2 {
+    font-size: 25px;
+  }
+  .hero-copy {
+    padding: 26px;
+  }
+  .knowledge-art {
+    display: none;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stat > strong {
+    font-size: 27px;
+  }
+  .ask-layout {
+    grid-template-columns: 1fr;
+  }
+  .history {
+    margin-top: 4px;
+  }
+  .history-tip {
+    display: none;
+  }
+  .history-item {
+    padding: 15px 20px;
+  }
+  .history-item small {
+    display: inline;
+    margin-left: 10px;
+  }
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+  .dropzone {
+    padding: 24px 20px;
+    gap: 14px;
+  }
+  .dropzone .secondary {
+    padding: 10px;
+    font-size: 10px;
+  }
+  .auth-story {
+    padding: 30px;
+  }
+  .story-copy h1 {
+    font-size: 34px;
+  }
+  .auth-form {
+    padding: 32px;
+  }
+  .story-art {
+    transform: scale(0.88);
+  }
+  .story-copy p {
+    font-size: 13px;
+  }
+  .story-proof {
+    font-size: 9px;
+    gap: 7px;
+  }
+  .private-label {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .main-shell {
+    margin-left: 0;
+  }
+  .topbar {
+    height: 58px;
+    padding: 0 20px;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    z-index: 25;
+  }
+  .mobile-toggle {
+    display: grid;
+  }
+  .breadcrumb {
+    margin-right: auto;
+    font-size: 10px;
+    gap: 10px;
+  }
+  .topbar-right {
+    gap: 10px;
+  }
+  main {
+    padding: 18px 19px 30px;
+  }
+  .mode-banner {
+    margin-bottom: 23px;
+    font-size: 9px;
+  }
+  .mode-banner a {
+    font-size: 9px;
+  }
+  .page-title {
+    margin-bottom: 23px;
+    gap: 12px;
+  }
+  .page-title h1 {
+    font-size: 25px;
+    letter-spacing: -1px;
+  }
+  .page-title > .primary {
+    padding: 10px;
+    font-size: 0;
+    gap: 0;
+    margin-top: 22px;
+  }
+  .page-title > .primary svg {
+    width: 18px;
+    height: 18px;
+  }
+  .page-title p {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .eyebrow {
+    font-size: 8px;
+    letter-spacing: 1.5px;
+  }
+  .hero {
+    min-height: 250px;
+    margin-bottom: 19px;
+  }
+  .hero-copy {
+    padding: 28px;
+  }
+  .hero h2 {
+    font-size: 27px;
+  }
+  .hero p {
+    font-size: 10px;
+  }
+  .stat {
+    padding: 17px;
+  }
+  .stat > div {
+    font-size: 10px;
+  }
+  .stat > small {
+    font-size: 9px;
+  }
+  .dashboard-grid {
+    gap: 15px;
+  }
+  .panel-head {
+    padding: 20px;
+  }
+  .recent .table-wrap th:nth-child(4),
+  .recent .table-wrap td:nth-child(4) {
+    display: none;
+  }
+  .recent .document-name strong {
+    max-width: 165px;
+  }
+  .recent td,
+  .recent th {
+    padding-left: 17px;
+    padding-right: 10px;
+  }
+  .recent .panel-head .text-link {
+    font-size: 9px;
+  }
+  .recent .panel-head p {
+    font-size: 9px;
+  }
+  .file-icon {
+    width: 29px;
+    height: 33px;
+  }
+  .status {
+    font-size: 8px;
+  }
+  .document-name {
+    gap: 8px;
+  }
+  .dropzone {
+    padding: 22px;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .dropzone > div:nth-child(2) {
+    flex: 1;
+  }
+  .dropzone strong {
+    font-size: 12px;
+  }
+  .dropzone .secondary {
+    width: 100%;
+    font-size: 11px;
+  }
+  .dropzone p {
+    font-size: 9px;
+  }
+  .upload-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .document-toolbar {
+    gap: 16px;
+    padding: 15px 18px;
+  }
+  .tabs {
+    width: 100%;
+    gap: 19px;
+  }
+  .tabs button {
+    font-size: 10px;
+  }
+  .search-input {
+    max-width: none;
+    width: 100%;
+  }
+  .search-input input {
+    font-size: 11px;
+  }
+  .table-footer {
+    padding: 15px;
+    font-size: 8px;
+  }
+  .table-footer > span {
+    font-size: 8px;
+  }
+  .question-form {
+    padding: 19px;
+  }
+  .question-form > label {
+    font-size: 12px;
+  }
+  .question-form > div > span {
+    font-size: 8px;
+  }
+  .question-form .primary {
+    font-size: 10px;
+    padding: 10px;
+  }
+  .ask-empty {
+    padding: 55px 10px;
+  }
+  .ask-empty h2 {
+    font-size: 17px;
+  }
+  .ask-empty p {
+    font-size: 11px;
+  }
+  .ask-empty > div:last-child {
+    gap: 15px;
+  }
+  .ask-empty > div:last-child span {
+    font-size: 9px;
+  }
+  .answer-card {
+    padding: 20px;
+  }
+  .answer-text {
+    font-size: 13px;
+  }
+  .answer-footer {
+    gap: 10px;
+  }
+  .answer-footer > span {
+    font-size: 8px;
+  }
+  .mode-pill {
+    font-size: 9px;
+  }
+  .page-title > .mode-pill {
+    margin-top: 20px;
+  }
+  .history-item small {
+    display: block;
+    margin-left: 0;
+  }
+  .settings-panel {
+    padding: 21px;
+  }
+  .member {
+    gap: 10px;
+  }
+  .member .avatar {
+    display: none;
+  }
+  .member strong {
+    font-size: 11px;
+  }
+  .member small {
+    font-size: 9px;
+  }
+  .member select {
+    width: 80px;
+    padding: 7px;
+    font-size: 10px;
+  }
+  .members {
+    padding: 0 20px;
+  }
+  .member-form {
+    padding: 20px;
+  }
+  .member-form label {
+    font-size: 11px;
+  }
+  .member-form .primary {
+    font-size: 11px;
+  }
+  .danger-zone {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .danger-zone .danger {
+    font-size: 11px;
+  }
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+  .auth-story {
+    padding: 27px 25px;
+    background: #edf1e7;
+  }
+  .auth-story .story-copy {
+    display: none;
+  }
+  .auth-story > small {
+    display: none;
+  }
+  .auth-form {
+    padding: 38px 27px;
+  }
+  .auth-inner {
+    width: 100%;
+  }
+  .auth-inner h2 {
+    font-size: 29px;
+  }
+  .auth-inner > p {
+    font-size: 12px;
+  }
+  .auth-inner > .eyebrow {
+    font-size: 9px;
+  }
+  footer {
+    margin: 0 20px;
+    font-size: 8px;
+    padding: 17px 0;
+  }
+  .footer-right {
+    font-size: 8px;
+  }
+  footer > span:nth-child(1) {
+    display: none;
+  }
+  .modal-actions {
+    gap: 7px;
+  }
+  .modal-actions > button,
+  .modal-actions > label {
+    font-size: 10px;
+    padding: 10px;
+  }
+  dialog {
+    padding: 21px;
+  }
+  .modal-head h2 {
+    font-size: 17px;
+  }
+  .version-row {
+    gap: 9px;
+  }
+  .version-row strong {
+    font-size: 10px;
+  }
+  .version-row small {
+    font-size: 9px;
+  }
+  .version-bottom {
+    flex-wrap: wrap;
+  }
+  .version-bottom .text-link {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

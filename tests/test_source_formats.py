@@ -72,7 +72,7 @@ def test_source_round_trip(client, request, suffix, location, fragment):
         def forward(url, **kwargs):
             return service.post(url, json=kwargs["json"], headers=kwargs["headers"])
 
-        with patch("backend.core.rag_views.httpx.post", side_effect=forward):
+        with patch("backend.core.views.rag.httpx.post", side_effect=forward):
             result = client.post(
                 "/api/v1/ask/", {"question": "What is the cobalt dispatch deadline?"}, format="json"
             )

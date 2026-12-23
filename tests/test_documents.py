@@ -398,7 +398,7 @@ def test_private_version_download(client, org, suffix, mime, disposition):
 
 def test_storage_failure_does_not_expose_private_path(client):
     doc_id = upload_txt(client).json()["id"]
-    with patch("backend.core.document_views.object_store") as store:
+    with patch("backend.core.views.documents.object_store") as store:
         store.return_value.open.side_effect = PermissionError("/private/key")
         response = client.get(f"/api/v1/documents/{doc_id}/versions/1/download/")
     assert response.status_code == 503

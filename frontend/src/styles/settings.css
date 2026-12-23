@@ -1,0 +1,133 @@
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.settings-panel {
+  padding: 26px;
+  margin-bottom: 23px;
+}
+.settings-grid .settings-panel {
+  margin: 0;
+}
+.settings-panel h2 {
+  font-size: 16px;
+}
+.settings-panel p {
+  font-size: 12px;
+}
+.settings-panel form {
+  margin-top: 20px;
+  max-width: 420px;
+}
+.settings-panel dl {
+  margin: 25px 0;
+}
+.settings-panel dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 13px 0;
+  font-size: 11px;
+}
+.settings-panel dt {
+  color: #8c9881;
+}
+.settings-panel dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+}
+.settings-panel > small {
+  font-size: 10px;
+}
+.panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.soft-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 15px;
+  background: #f5f7ef;
+  border-radius: 7px;
+  font-size: 10px;
+  color: #829275;
+  line-height: 1.8;
+}
+.soft-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.members {
+  padding: 0 25px;
+}
+.member {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 19px 0;
+}
+.member > div {
+  flex: 1;
+  min-width: 0;
+}
+.member strong {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.member small {
+  display: block;
+  font-size: 10px;
+  margin-top: 5px;
+}
+.member select {
+  width: 105px;
+  text-transform: capitalize;
+  font-size: 11px;
+  padding: 8px;
+}
+.role-label {
+  font-size: 11px;
+  text-transform: capitalize;
+  color: #8d9b82;
+}
+.member-form {
+  padding: 23px 25px;
+  background: #fafbf6;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 13px;
+}
+.member-form label:first-child {
+  flex: 1;
+  min-width: 180px;
+}
+.member-form .primary {
+  align-self: flex-end;
+}
+.member-form small {
+  width: 100%;
+  font-size: 10px;
+}
+.danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 25px 0;
+  gap: 20px;
+}
+.danger-zone h3 {
+  font-size: 13px;
+}
+.danger-zone p {
+  font-size: 11px;
+  margin: 0;
+}

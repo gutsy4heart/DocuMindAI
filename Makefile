@@ -28,3 +28,9 @@ profile-retrieval:
 .PHONY: test-workspace
 test-workspace:
 	sh scripts/test_workspace.sh
+
+.PHONY: clean
+clean:
+	rm -rf .pytest_cache .ruff_cache .mypy_cache .coverage htmlcov coverage.xml
+	rm -rf frontend/dist frontend/test-results frontend/playwright-report frontend/*.tsbuildinfo
+	find ai_service backend evals packages scripts tests worker -type d -name __pycache__ -prune -exec rm -rf {} +

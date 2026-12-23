@@ -1,0 +1,24 @@
+.answer-feedback [role='group'],
+.answer-feedback form > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 12px;
+}
+.answer-feedback [aria-pressed='true'] {
+  background: #e3efdc;
+  color: var(--green);
+}
+.answer-feedback form {
+  margin-top: 12px;
+}
+.answer-feedback textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 78px;
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

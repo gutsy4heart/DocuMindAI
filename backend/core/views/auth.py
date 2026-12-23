@@ -13,9 +13,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .demo import DEMO_EMAIL, demo_enabled
-from .models import Membership, Organization, User
-from .policy import org_member
+from ..demo import DEMO_EMAIL, demo_enabled
+from ..models import Membership, Organization, User
+from ..policy import org_member
 
 
 class Credentials(serializers.Serializer):
@@ -157,7 +157,7 @@ class OrganizationDetail(APIView):
 
     @transaction.atomic
     def delete(self, request, organization_id):
-        from .documents import delete_organization
+        from ..documents import delete_organization
 
         org = org_member(request, organization_id, owner=True)
         delete_organization(org)

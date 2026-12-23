@@ -9,10 +9,10 @@ from rest_framework.views import APIView
 
 from packages.processing import DOCUMENT_TYPES
 
-from .documents import delete_document, dispatch, upload
-from .models import Document, DocumentCollection, DocumentVersion
-from .policy import current_membership, tenant
-from .storage import object_store
+from ..documents import delete_document, dispatch, upload
+from ..models import Document, DocumentCollection, DocumentVersion
+from ..policy import current_membership, tenant
+from ..storage import object_store
 
 
 def version_data(v):

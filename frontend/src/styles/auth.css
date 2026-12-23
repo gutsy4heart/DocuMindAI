@@ -1,0 +1,152 @@
+.auth-layout {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: white;
+}
+.auth-story {
+  background: #edf1e7;
+  padding: 46px 62px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+.story-copy {
+  margin: auto 0;
+}
+.auth-story > small {
+  letter-spacing: 2px;
+  font-size: 9px;
+}
+.story-copy > .eyebrow {
+  margin-top: 50px;
+}
+.story-copy h1 {
+  font-size: 47px;
+  line-height: 1.2;
+  letter-spacing: -2px;
+  margin: 20px 0;
+}
+.story-copy p {
+  max-width: 410px;
+  font-size: 15px;
+  color: #75826e;
+}
+.story-art {
+  height: 240px;
+  position: relative;
+  margin: 30px auto 20px;
+  max-width: 390px;
+}
+.paper {
+  position: absolute;
+  width: 137px;
+  height: 171px;
+  background: white;
+  border: 1px solid #e2e7d9;
+  border-radius: 10px;
+  box-shadow: 0 15px 30px #304c3310;
+  padding: 23px;
+  color: #718a64;
+}
+.paper i {
+  display: block;
+  height: 5px;
+  border-radius: 4px;
+  background: #e8eddf;
+  margin-top: 18px;
+}
+.paper i:last-child {
+  width: 60%;
+}
+.p-one {
+  left: 35px;
+  top: 0;
+  transform: rotate(-12deg);
+}
+.p-two {
+  right: 29px;
+  top: 17px;
+  transform: rotate(12deg);
+  background: #f8f9f2;
+}
+.art-answer {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: var(--green);
+  color: var(--lime);
+  padding: 20px 25px;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px #1b3a3520;
+}
+.art-answer span {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #fff;
+}
+.art-answer > svg:last-child {
+  margin-left: auto;
+}
+.story-proof {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  margin: 35px 0;
+  color: #78876e;
+}
+.auth-form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 45px;
+}
+.auth-inner {
+  width: 360px;
+  max-width: 100%;
+}
+.auth-inner h2 {
+  font-size: 31px;
+  margin: 14px 0 8px;
+  letter-spacing: -1px;
+}
+.auth-inner > p {
+  font-size: 13px;
+  margin-bottom: 30px;
+}
+.auth-inner form .primary {
+  margin-top: 5px;
+  justify-content: space-between;
+  padding: 13px 17px;
+}
+.auth-inner .auth-switch {
+  font-size: 12px;
+  text-align: center;
+  margin: 22px 0;
+}
+.demo-entry {
+  border-top: 1px solid var(--line);
+  margin-top: 32px;
+  padding-top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.demo-entry > span {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #8c948a;
+}
+.demo-entry .secondary {
+  justify-content: space-between;
+}
+.demo-entry small {
+  font-size: 11px;
+}

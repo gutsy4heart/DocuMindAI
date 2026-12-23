@@ -18,8 +18,8 @@ from ai_service.security import issue_context
 from packages.contracts import AnswerData, AskRequest
 from packages.providers import ABSTENTION, GeneratedAnswer
 
-from .evidence import active_chunks
-from .models import (
+from ..evidence import active_chunks
+from ..models import (
     Answer,
     Citation,
     DocumentVersion,
@@ -27,7 +27,7 @@ from .models import (
     Organization,
     Question,
 )
-from .policy import tenant
+from ..policy import tenant
 
 
 def validated_question(data):
@@ -252,7 +252,7 @@ class AnswerFeedback(APIView):
 class Dashboard(APIView):
     def get(self, request):
         org = tenant(request)
-        from .document_views import document_data, library_documents
+        from .documents import document_data, library_documents
 
         latest_status = (
             DocumentVersion.objects.filter(organization=org, document_id=OuterRef("pk"))

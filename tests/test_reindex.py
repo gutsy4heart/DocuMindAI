@@ -124,7 +124,7 @@ def test_reindex_checks_retained_file(version, org, owner, tmp_path):
 
 def test_provider_migration_preserves_history_and_isolates_search(org, owner, settings):
     from ai_service.rag import retrieve
-    from backend.core.rag_views import answer_data
+    from backend.core.views.rag import answer_data
 
     class OfflineProvider:
         fingerprint = "offline:refunds:1536"
