@@ -158,4 +158,4 @@ Publishing and paid provider calls require explicit authorization.
 - [x] 117. Write API request and error documentation — accepted when implemented and verified in the release/docs checkpoint.
 - [x] 118. Write verified setup and demo guide — accepted when implemented and verified in the release/docs checkpoint.
 - [x] 119. Capture actual application screenshots — accepted when implemented and verified in the release/docs checkpoint.
-- [ ] 120. Publish local verification and limitations report — accepted when implemented and verified in the release/docs checkpoint.
+- [x] 120. Publish local verification and limitations report — accepted when implemented and verified in the release/docs checkpoint.

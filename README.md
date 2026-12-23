@@ -16,6 +16,23 @@ Open [the local workspace](http://localhost:8080) and choose **Explore demo work
 
 Upload a PDF, DOCX or TXT file through Documents. To add a revision, open the document and select **Upload new version**. The last successfully indexed version remains searchable while the worker processes the new upload.
 
+## Project layout
+
+| Directory | Responsibility |
+| --- | --- |
+| `backend/config/` | Django settings and service entry points |
+| `backend/core/` | Models, permissions, storage, migrations and management commands |
+| `backend/core/views/` | HTTP handlers for accounts, documents, questions and service checks |
+| `ai_service/` | FastAPI, retrieval and evidence-based answers |
+| `worker/` | Celery jobs and parser subprocesses |
+| `packages/` | Shared data contracts, parsing and provider adapters |
+| `frontend/src/` | React app shell, pages, components, shared utilities and styles |
+| `tests/` and `frontend/e2e/` | Python integration tests and browser workflows |
+| `demo_data/` and `evals/` | Synthetic files and offline retrieval evaluations |
+| `scripts/` and `docs/` | Disposable test environments and technical documentation |
+
+Use `make clean` to remove local Python caches, coverage output, browser test output and frontend builds. Dependencies, environment settings, stored documents and evaluation reports remain in place. Graphify output stays local under `graphify-out/`.
+
 ## Services and configuration
 
 The React client accesses Django through Nginx. Django owns memberships, sessions, file versions and questions. Celery indexes files into PostgreSQL with pgvector. The internal FastAPI service retrieves evidence using signed workspace context. The local profile uses Redis and a Docker volume for files.
@@ -51,7 +68,21 @@ uv run --frozen pytest --cov=backend.core --cov=ai_service --cov=worker --cov=pa
 
 Run `make test` with uv and Python 3.12 available. Run `npm ci && npm run build` inside `frontend/` to type-check and build the UI. With the seeded demo running, run `npx playwright install chromium` once and then `npm run test:e2e` inside `frontend/` to check upload, indexing, versioned citations, saved collections, streaming and deletion.
 
-The December 22, 2026 local checkpoint passed 89 Python tests, three Playwright scenarios and all 40 offline retrieval cases. Statement coverage was 91% across `backend.core`, `ai_service`, `worker` and `packages` (1,341 statements, 115 missed). Both worker recovery scenarios passed. The provider migration test used an offline provider.
+### Local verification on December 23, 2026
+
+A clean export of the tracked source installed dependencies from both lockfiles. Ruff, mypy, Django checks, migration consistency and the frontend production build passed. PostgreSQL and Redis were available locally for pytest. The multi-user workflow and worker recovery checks each created fresh databases in disposable Compose projects.
+
+| Check | Result |
+| --- | --- |
+| Python tests | 126 passed with one Starlette test-client deprecation warning |
+| Statement coverage | 92% across backend.core, ai_service, worker and packages (1,456 statements, 112 missed) |
+| Chromium | 7 seeded scenarios and 1 isolated two-user scenario passed |
+| Offline retrieval | 40 of 40 passed, 30 valid citations, 10 correct abstentions, zero workspace isolation failures |
+| Local retrieval and response time | Median 3 ms and p95 6 ms on the synthetic corpus, excluding HTTP and ingestion |
+| Worker recovery | Solo and prefork redelivery checks passed |
+| Service probes | Django and FastAPI health and readiness returned HTTP 200, as did the Nginx health endpoint |
+
+These results cover local demo mode. Paid provider calls, production load and deployment-specific TLS settings remain unverified. The [previous hosted CI run](https://github.com/gutsy4heart/DocuMindAI/actions/runs/51342666555) covered commit `2a2ebe9`.
 
 See the [HTTP API and examples](docs/API.md), [security and retention](SECURITY.md), [delivery checklist](COMMIT_PLAN.md), [service architecture](docs/ARCHITECTURE.md) and [design decisions](docs/adr/001-architecture.md). Version comparison, deadline reminders, billing, enterprise evaluations and database row-level security are outstanding.
 
