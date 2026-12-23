@@ -4,6 +4,7 @@ from uuid import UUID
 import httpx
 from django.conf import settings
 from django.db import transaction
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -72,7 +73,10 @@ def answer_data(answer):
     from ai_service.rag import citation
 
     citations = []
-    for item in answer.citations.select_related("chunk__version__document"):
+    sources = getattr(answer, "history_sources", None)
+    if sources is None:
+        sources = answer.citations.select_related("chunk__version__document")
+    for item in sources:
         data = citation(item.chunk).model_dump()
         data["snippet"] = item.snippet
         citations.append(data)
@@ -198,11 +202,27 @@ class Search(APIView):
 class History(APIView):
     def get(self, request):
         org = tenant(request)
-        rows = org.questions.filter(answer__isnull=False).select_related("answer")[:50]
+        personal_vote = Feedback.objects.filter(
+            answer_id=OuterRef("answer__pk"), user=request.user
+        ).values("helpful")
+        rows = (
+            org.questions.filter(answer__isnull=False)
+            .select_related("answer")
+            .annotate(my_feedback=Subquery(personal_vote[:1]))
+            .prefetch_related(
+                Prefetch(
+                    "answer__citations",
+                    queryset=Citation.objects.select_related("chunk__version__document").order_by(
+                        "pk"
+                    ),
+                    to_attr="history_sources",
+                )
+            )[:50]
+        )
         return Response(
             [
                 {
-                    "id": str(q.pk),
+                    "my_feedback": q.my_feedback,
                     "question": q.text,
                     "created_at": q.created_at,
                     **answer_data(q.answer),
@@ -234,11 +254,19 @@ class Dashboard(APIView):
         org = tenant(request)
         from .document_views import document_data, library_documents
 
+        latest_status = (
+            DocumentVersion.objects.filter(organization=org, document_id=OuterRef("pk"))
+            .order_by("-number")
+            .values("status")[:1]
+        )
+        failed = org.documents.alias(latest_status=Subquery(latest_status)).filter(
+            latest_status=DocumentVersion.Status.FAILED
+        )
         return Response(
             {
                 "documents": org.documents.count(),
                 "ready": org.documents.filter(active_version__isnull=False).count(),
-                "failed": DocumentVersion.objects.filter(organization=org, status="FAILED").count(),
+                "failed": failed.count(),
                 "questions": org.questions.count(),
                 "insufficient_evidence": org.questions.filter(
                     answer__insufficient_evidence=True

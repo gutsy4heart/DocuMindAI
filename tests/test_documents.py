@@ -461,3 +461,15 @@ def test_retry_uses_upload_budget_but_status_polling_is_free(client, monkeypatch
     assert client.get("/api/v1/documents/").status_code == 200
     assert client.post(endpoint + "status/").status_code == 429
     assert client.post(endpoint + "versions/").status_code == 429
+
+
+def test_dashboard_counts_only_latest_failed_revision(client):
+    doc_id = upload_txt(client).json()["id"]
+    url = f"/api/v1/documents/{doc_id}/versions/"
+    for revision in (2, 3):
+        DocumentVersion.objects.filter(document_id=doc_id).update(status="FAILED")
+        assert client.get("/api/v1/dashboard/").json()["failed"] == 1
+        file = SimpleUploadedFile("update.txt", f"Revision {revision}".encode(), "text/plain")
+        with patch("backend.core.documents.dispatch"):
+            assert client.post(url, {"file": file}).status_code == 201
+        assert client.get("/api/v1/dashboard/").json()["failed"] == 0

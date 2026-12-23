@@ -457,3 +457,35 @@ def test_usage_counts_only_selected_workspace_today(client, indexed, owner, org)
     assert usage["questions_today"] == 1
     Membership.objects.filter(user=owner, organization=org).delete()
     assert client.get("/api/v1/settings/").status_code == 403
+
+
+def test_history_returns_only_personal_vote_and_batches_sources(
+    client, indexed, org, owner, django_assert_num_queries
+):
+    from backend.core.models import Feedback, User
+
+    other = User.objects.create_user(username="reader", email="reader@example.test")
+    Membership.objects.create(user=other, organization=org, role="viewer")
+    with patch(
+        "backend.core.rag_views.internal_call",
+        return_value=answer_question(str(org.pk), "annual leave").model_dump(),
+    ):
+        for _ in range(3):
+            result = client.post("/api/v1/ask/", {"question": "annual leave"}, format="json")
+            assert result.status_code == 201
+    answer_id = result.json()["id"]
+    Feedback.objects.create(answer_id=answer_id, user=other, helpful=False, reason="private note")
+    endpoint = f"/api/v1/answers/{answer_id}/feedback/"
+    assert client.get("/api/v1/questions/").json()[0]["my_feedback"] is None
+    assert client.post(endpoint, {"helpful": True}).status_code == 200
+    assert client.post(endpoint, {"helpful": False, "reason": "own note"}).status_code == 200
+    # Session, user, membership, questions with personal votes, and all citations.
+    with django_assert_num_queries(5):
+        history = client.get("/api/v1/questions/")
+    rows = history.json()
+    assert len(rows) == 3
+    assert all(row["citations"] for row in rows)
+    assert rows[0]["my_feedback"] is False
+    assert "private note" not in history.content.decode()
+    assert "own note" not in history.content.decode()
+    assert Feedback.objects.filter(answer_id=answer_id, user=owner).count() == 1
