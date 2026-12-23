@@ -489,3 +489,42 @@ def test_history_returns_only_personal_vote_and_batches_sources(
     assert "private note" not in history.content.decode()
     assert "own note" not in history.content.decode()
     assert Feedback.objects.filter(answer_id=answer_id, user=owner).count() == 1
+
+
+@pytest.mark.parametrize("date", ["23.12.2026", "23-12-2026", "2026-12-23", "23 декабря 2026"])
+def test_russian_date_search(owner, org, indexed, date):
+    with patch("backend.core.documents.dispatch"):
+        report, _ = upload(
+            org,
+            owner,
+            SimpleUploadedFile(
+                "report.txt",
+                f"Общие сведения. Измерения проведены {date}. Конец отчёта.".encode(),
+                content_type="text/plain",
+            ),
+        )
+    process(report.versions.get().pk)
+    for question in ("Дата", "Какая дата?", "Измерения"):
+        result = answer_question(org.pk, question, document_ids=[report.pk])
+        assert f"Измерения проведены {date}" in result.answer
+        assert [c.document_id for c in result.citations] == [str(report.pk)]
+    assert answer_question(org.pk, "Дата", document_ids=[indexed.pk]).insufficient_evidence
+    assert answer_question(org.pk, "Дата создания файла").insufficient_evidence
+    assert answer_question(
+        Organization.objects.create(name="Other").pk, "Дата"
+    ).insufficient_evidence
+
+
+def test_date_in_filename_is_not_evidence(owner, org):
+    with patch("backend.core.documents.dispatch"):
+        report, _ = upload(
+            org,
+            owner,
+            SimpleUploadedFile(
+                "report_23-12-2026.txt",
+                "Дата неизвестна.".encode(),
+                content_type="text/plain",
+            ),
+        )
+    process(report.versions.get().pk)
+    assert answer_question(org.pk, "Дата").insufficient_evidence

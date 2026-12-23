@@ -7,7 +7,8 @@ from pgvector.django import CosineDistance
 
 from backend.core.evidence import active_chunks
 from packages.contracts import AnswerData, CitationData
-from packages.providers import ABSTENTION, DemoResponder, GeneratedAnswer, OpenAIResponder, terms
+from packages.providers import ABSTENTION, DemoResponder, GeneratedAnswer, OpenAIResponder
+from packages.search import DATE_PATTERN, asks_for_date, terms
 from worker.tasks import embedding_provider
 
 _lock = threading.Lock()
@@ -40,7 +41,12 @@ def retrieve(organization_id, question, top_k=5, document_ids=None):
         .defer("embedding")
         .filter(embedding_fingerprint=provider.fingerprint)
     )
-    tokens = sorted(terms(question))[:30]
+    query_terms = terms(question)
+    if settings.AI_MODE == "demo" and asks_for_date(query_terms):
+        # A date can be printed without the literal word "date".
+        dated = base.filter(text__iregex=DATE_PATTERN).order_by("pk")
+        return limit_context(dated[: min(10, max(1, top_k))]), False
+    tokens = sorted(query_terms)[:30]
     if not tokens:
         return [], False
     query = SearchQuery(" | ".join(tokens), search_type="raw", config="english")
@@ -76,15 +82,19 @@ def retrieve(organization_id, question, top_k=5, document_ids=None):
         if sufficient:
             scored.append((coverage * 0.7 + similarity * 0.3, item))
     scored.sort(key=lambda row: (-row[0], str(row[1].pk)))
+    return limit_context(item for _, item in scored[: min(10, max(1, top_k))]), degraded
+
+
+def limit_context(items):
     # Hard bound on context regardless of source file size.
     selected = []
     length = 0
-    for _, item in scored[: min(10, max(1, top_k))]:
+    for item in items:
         if length + len(item.text) > 12000:
             break
         selected.append(item)
         length += len(item.text)
-    return selected, degraded
+    return selected
 
 
 def answer_question(organization_id, question, top_k=5, document_ids=None):

@@ -10,15 +10,14 @@ from openai import OpenAI
 from pydantic import BaseModel, Field
 from pydantic_core import from_json
 
+from packages.search import DATE_PATTERN, STOP_WORDS, asks_for_date, normalize, terms
+
 DIMENSIONS = 1536
-STOP_WORDS = set(
-    "a an and are as at be by can do does for from how i in is it me my of on or our should that the their this to we what when where which who with you your please tell about according policy document documents".split()
-)
 
 
-def terms(text: str) -> set[str]:
-    words = set(re.findall(r"[a-z0-9]+", text.lower())) - STOP_WORDS
-    return {word[:-1] if len(word) > 4 and word.endswith("s") else word for word in words}
+def _hash_v1_terms(text: str) -> set[str]:
+    # Keep the original vector vocabulary compatible with already indexed documents.
+    return normalize(set(re.findall(r"[a-z0-9]+", text.lower())) - STOP_WORDS)
 
 
 class EmbeddingProvider(Protocol):
@@ -44,7 +43,7 @@ class DemoEmbedding:
         result: list[list[float]] = []
         for text in texts:
             vector = [0.0] * DIMENSIONS
-            for term in terms(text):
+            for term in _hash_v1_terms(text):
                 index = (
                     int.from_bytes(hashlib.sha256(term.encode()).digest()[:4], "big") % DIMENSIONS
                 )
@@ -80,11 +79,17 @@ class DemoResponder:
         if not evidence:
             return GeneratedAnswer(answer=ABSTENTION, insufficient_evidence=True)
         query = terms(question)
+
+        def score_sentence(sentence: str) -> int:
+            if asks_for_date(query):
+                return int(bool(re.search(DATE_PATTERN, sentence, re.IGNORECASE)))
+            return len(query & terms(sentence))
+
         selected: list[tuple[int, str, str]] = []
         for passage in evidence:
             sentences = re.split(r"(?<=[.!?])\s+", passage["text"])
-            best = max(sentences, key=lambda s: len(query & terms(s)))
-            score = len(query & terms(best))
+            best = max(sentences, key=score_sentence)
+            score = score_sentence(best)
             if score:
                 selected.append((score, best, passage["chunk_id"]))
         if not selected:
