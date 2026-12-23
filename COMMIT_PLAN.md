@@ -113,20 +113,20 @@ Publishing and paid provider calls require explicit authorization.
 
 ## frontend
 
-- [ ] 085. Build application shell and navigation — accepted when implemented and verified in the frontend checkpoint.
+- [x] 085. Build application shell and navigation — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 086. Implement sign-up and login forms — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 087. Implement organization switcher — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 088. Connect dashboard statistics — accepted when implemented and verified in the frontend checkpoint.
 - [x] 089. Implement upload dropzone — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 090. Implement filtered document table — accepted when implemented and verified in the frontend checkpoint.
+- [x] 090. Implement filtered document table — accepted when implemented and verified in the frontend checkpoint.
 - [x] 091. Implement document details and version upload — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 092. Poll ingestion progress — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 093. Implement Ask AI composer — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 094. Render clickable evidence citations — accepted when implemented and verified in the frontend checkpoint.
+- [x] 092. Poll ingestion progress — accepted when implemented and verified in the frontend checkpoint.
+- [x] 093. Implement Ask AI composer — accepted when implemented and verified in the frontend checkpoint.
+- [x] 094. Render clickable evidence citations — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 095. Implement question history and feedback — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 096. Implement member administration — accepted when implemented and verified in the frontend checkpoint.
 - [x] 097. Implement profile and settings pages — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 098. Refine responsive and accessible states — accepted when implemented and verified in the frontend checkpoint.
+- [x] 098. Refine responsive and accessible states — accepted when implemented and verified in the frontend checkpoint.
 
 ## security/reliability
 
