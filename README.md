@@ -55,6 +55,8 @@ The December 22, 2026 local checkpoint passed 89 Python tests, three Playwright 
 
 See the [HTTP API and examples](docs/API.md), [security and retention](SECURITY.md), [delivery checklist](COMMIT_PLAN.md), [service architecture](docs/ARCHITECTURE.md) and [design decisions](docs/adr/001-architecture.md). Version comparison, deadline reminders, billing, enterprise evaluations and database row-level security are outstanding.
 
+Run `make test-workspace` from the project root after installing the frontend dependencies and Chromium. This launches an isolated Compose project on a temporary loopback port and uses two browser sessions to check registration, login, workspace switching, feedback privacy, dashboard counts and role changes. The script removes its temporary containers and volumes on exit. Compose must support `!reset` and `!override`.
+
 Run `make test-worker-recovery` with Docker Compose supporting `!reset`. The check creates a separate project with disposable volumes, kills a solo Celery worker before publication, advances the job age and invokes the recovery sweep. It also kills a child of a two-process prefork worker while publication is blocked, leaving the parent and Redis running. A redelivered task that finds the old session lock schedules a fresh check after five seconds. The periodic sweep remains available if the lock persists. Both scenarios verify that the second attempt publishes exactly one chunk before removing the test project.
 
 ![Demo answer with a source link to the second agreement revision](docs/screenshots/demo-answer.png)

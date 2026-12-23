@@ -24,3 +24,7 @@ test-worker-recovery:
 profile-retrieval:
 	docker compose up -d --wait db
 	uv run --frozen pytest -s evals/profile_retrieval.py
+
+.PHONY: test-workspace
+test-workspace:
+	sh scripts/test_workspace.sh

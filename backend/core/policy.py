@@ -24,9 +24,11 @@ def tenant(request, roles=None):
 
 
 def org_member(request, organization_id, owner=False):
-    organization = get_object_or_404(
-        Organization, pk=organization_id, memberships__user=request.user
-    )
+    # Serialize owner mutations before checking the current role.
+    organizations = Organization.objects.filter(memberships__user=request.user)
+    if owner:
+        organizations = organizations.select_for_update(of=("self",))
+    organization = get_object_or_404(organizations, pk=organization_id)
     if (
         owner
         and not Membership.objects.filter(

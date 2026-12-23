@@ -42,6 +42,8 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium
           npm run test:e2e
+      - name: Verify two-user workspace access in a disposable stack
+        run: make test-workspace
       - name: Check worker loss in a disposable stack
         run: make test-worker-recovery
       - if: always()

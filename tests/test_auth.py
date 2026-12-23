@@ -87,3 +87,26 @@ def test_duplicate_email_and_weak_password(client):
         == 400
     )
     assert not User.objects.filter(email="weak@example.test").exists()
+
+
+def test_session_recovers_after_membership_removal(client, org, owner):
+    other = Organization.objects.create(name="Remaining")
+    Membership.objects.create(user=owner, organization=other, role="viewer")
+    org.memberships.all().delete()
+    assert client.get("/api/v1/questions/").status_code == 403
+    session = client.get("/api/v1/auth/me/").json()
+    assert session["active_organization"] == str(other.pk)
+    assert client.get("/api/v1/questions/").status_code == 200
+    other.memberships.all().delete()
+    assert client.get("/api/v1/auth/me/").json()["active_organization"] is None
+    assert "organization_id" not in client.session
+
+
+def test_former_owner_cannot_edit_workspace(client, org, owner):
+    Membership.objects.filter(user=owner, organization=org).update(role="viewer")
+    url = f"/api/v1/organizations/{org.pk}/"
+    assert client.patch(url, {"name": "Forbidden"}).status_code == 403
+    assert client.delete(url + f"members/{owner.pk}/").status_code == 403
+    assert client.delete(url).status_code == 403
+    org.refresh_from_db()
+    assert org.name == "Northstar"

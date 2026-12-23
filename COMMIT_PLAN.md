@@ -10,7 +10,8 @@ Publishing and paid provider calls require explicit authorization.
 2. Profile common search terms and concurrent writes before increasing upload capacity. Use make profile-retrieval for the selective-query baseline.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
 4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming, versioned citations, workspace limits, mobile navigation and keyboard focus.
-5. Re-run the 40 labeled retrieval scenarios with `make eval-demo` after retrieval changes. Business and Enterprise acceptance remains pending.
+5. Run `make test-workspace` for registration, role changes and personal feedback in a shared workspace.
+6. Re-run the 40 labeled retrieval scenarios with `make eval-demo` after retrieval changes. Business and Enterprise acceptance remains pending.
 
 ## foundation
 
@@ -114,8 +115,8 @@ Publishing and paid provider calls require explicit authorization.
 ## frontend
 
 - [x] 085. Build application shell and navigation — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 086. Implement sign-up and login forms — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 087. Implement organization switcher — accepted when implemented and verified in the frontend checkpoint.
+- [x] 086. Implement sign-up and login forms — accepted when implemented and verified in the frontend checkpoint.
+- [x] 087. Implement organization switcher — accepted when implemented and verified in the frontend checkpoint.
 - [x] 088. Connect dashboard statistics — accepted when implemented and verified in the frontend checkpoint.
 - [x] 089. Implement upload dropzone — accepted when implemented and verified in the frontend checkpoint.
 - [x] 090. Implement filtered document table — accepted when implemented and verified in the frontend checkpoint.
@@ -124,7 +125,7 @@ Publishing and paid provider calls require explicit authorization.
 - [x] 093. Implement Ask AI composer — accepted when implemented and verified in the frontend checkpoint.
 - [x] 094. Render clickable evidence citations — accepted when implemented and verified in the frontend checkpoint.
 - [x] 095. Implement question history and feedback — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 096. Implement member administration — accepted when implemented and verified in the frontend checkpoint.
+- [x] 096. Implement member administration — accepted when implemented and verified in the frontend checkpoint.
 - [x] 097. Implement profile and settings pages — accepted when implemented and verified in the frontend checkpoint.
 - [x] 098. Refine responsive and accessible states — accepted when implemented and verified in the frontend checkpoint.
 

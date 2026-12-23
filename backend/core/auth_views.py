@@ -97,11 +97,19 @@ class Logout(APIView):
 
 class Me(APIView):
     def get(self, request):
+        memberships = organizations(request.user)
+        active = request.session.get("organization_id")
+        if active not in {item["id"] for item in memberships}:
+            active = memberships[0]["id"] if memberships else None
+            if active:
+                request.session["organization_id"] = active
+            else:
+                request.session.pop("organization_id", None)
         return Response(
             {
                 "user": profile(request.user),
-                "organizations": organizations(request.user),
-                "active_organization": request.session.get("organization_id"),
+                "organizations": memberships,
+                "active_organization": active,
             }
         )
 
@@ -139,6 +147,7 @@ class OrganizationDetail(APIView):
         request.session["organization_id"] = str(org.pk)
         return Response({"id": str(org.pk)})
 
+    @transaction.atomic
     def patch(self, request, organization_id):
         org = org_member(request, organization_id, owner=True)
         name = serializers.CharField(max_length=120).run_validation(request.data.get("name"))
@@ -146,6 +155,7 @@ class OrganizationDetail(APIView):
         org.save(update_fields=["name"])
         return Response({"id": str(org.pk), "name": org.name})
 
+    @transaction.atomic
     def delete(self, request, organization_id):
         from .documents import delete_organization
 
@@ -173,10 +183,9 @@ class Members(APIView):
 
         data = MemberInput(data=request.data)
         data.is_valid(raise_exception=True)
-        org = org_member(request, organization_id, owner=True)
-        user = get_object_or_404(User, email__iexact=data.validated_data["email"])
         with transaction.atomic():
-            Organization.objects.select_for_update().get(pk=org.pk)
+            org = org_member(request, organization_id, owner=True)
+            user = get_object_or_404(User, email__iexact=data.validated_data["email"])
             membership = Membership.objects.filter(organization=org, user=user).first()
             if (
                 membership
@@ -193,9 +202,8 @@ class Members(APIView):
 
 class MemberDetail(APIView):
     def delete(self, request, organization_id, user_id):
-        org = org_member(request, organization_id, owner=True)
         with transaction.atomic():
-            Organization.objects.select_for_update().get(pk=org.pk)
+            org = org_member(request, organization_id, owner=True)
             membership = get_object_or_404(Membership, organization=org, user_id=user_id)
             if membership.role == "owner" and org.memberships.filter(role="owner").count() == 1:
                 raise ValidationError("An organization must retain at least one owner.")

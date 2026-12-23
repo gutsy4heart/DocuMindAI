@@ -47,7 +47,7 @@ Use the same CSRF header for PATCH and DELETE requests. UUIDs identify organizat
 | DELETE collections/{id}/ | None | 204 |
 | POST search/ | Question input | 200 results and degraded |
 | POST ask/ | Question input | 201 saved answer |
-| GET questions/ | None | 200 up to 50 recent answered questions in the workspace |
+| GET questions/ | None | 200 up to 50 recent answered questions with the caller’s my_feedback value |
 | POST answers/{id}/feedback/ | helpful boolean and optional reason | 200 ok |
 | GET dashboard/ | None | 200 documents, ready, failed, questions, insufficient_evidence and recent_documents |
 | GET settings/ | None | 200 mode, model, embedding_model, limits, documents_used and questions_today for the active workspace |
@@ -66,6 +66,12 @@ DRF errors generally contain error (text, list or field map) and request_id. Che
 
 Health checks use GET /healthz and /readyz outside the API prefix. Internal FastAPI routes require a signed bearer context from Django. POST /internal/search/, /internal/ask/ and /internal/ask/stream/ accept the same question input. GET /internal/openapi.json provides the protected schema. Invalid service authorization returns 401 and request validation failures return 422.
 
+
+## Workspace changes and feedback
+
+The session endpoint returns the current membership list. If the selected workspace was deleted or access was revoked, GET `auth/me/` selects the oldest remaining workspace by creation time or clears the selection when no memberships remain. A request for workspace data with a revoked selection is denied until the session selects an accessible workspace.
+
+Question history is shared within a workspace. Each entry uses the answer ID for feedback. The `my_feedback` field is true for helpful, false for unhelpful and null for unrated. Posting again replaces the caller's vote and optional reason. The API omits reasons from history. Dashboard `failed` counts documents whose latest revision failed. A document can be both ready and in need of attention when an earlier revision is still searchable.
 
 ## Usage and request tracing
 
