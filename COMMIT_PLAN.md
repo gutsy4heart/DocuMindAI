@@ -6,10 +6,10 @@ Publishing and paid provider calls require explicit authorization.
 
 ## Next verification checkpoint
 
-1. Hosted run 51111938465 passed for af7988c after the checkout fix. Check subsequent hosted runs after publication.
+1. Hosted run 51340679748 passed for fa69c83. Check subsequent hosted runs after publication.
 2. Profile common search terms and concurrent writes before increasing upload capacity. Use make profile-retrieval for the selective-query baseline.
 3. Run `make test-worker-recovery` for changes to ingestion, broker settings or recovery logic.
-4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming, versioned citations and workspace upload limits.
+4. Run `make demo`, `make test` and `cd frontend && npm run test:e2e` after changes. The browser tests cover named collections, streaming, versioned citations, workspace limits, mobile navigation and keyboard focus.
 5. Re-run the 40 labeled retrieval scenarios with `make eval-demo` after retrieval changes. Business and Enterprise acceptance remains pending.
 
 ## foundation
@@ -63,8 +63,8 @@ Publishing and paid provider calls require explicit authorization.
 - [x] 041. Download authorized document versions — accepted when implemented and verified in the documents checkpoint.
 - [x] 042. Delete documents with object cleanup — accepted when implemented and verified in the documents checkpoint.
 - [x] 043. Delete organizations with object cleanup — accepted when implemented and verified in the documents checkpoint.
-- [ ] 044. Create synthetic TXT fixtures — accepted when implemented and verified in the documents checkpoint.
-- [ ] 045. Create synthetic PDF and DOCX fixtures — accepted when implemented and verified in the documents checkpoint.
+- [x] 044. Create synthetic TXT fixtures — accepted when implemented and verified in the documents checkpoint.
+- [x] 045. Create synthetic PDF and DOCX fixtures — accepted when implemented and verified in the documents checkpoint.
 - [x] 046. Add upload and version regression tests — accepted when implemented and verified in the documents checkpoint.
 
 ## ingestion
