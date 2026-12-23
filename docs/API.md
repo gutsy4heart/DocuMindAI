@@ -50,7 +50,7 @@ Use the same CSRF header for PATCH and DELETE requests. UUIDs identify organizat
 | GET questions/ | None | 200 up to 50 recent answered questions in the workspace |
 | POST answers/{id}/feedback/ | helpful boolean and optional reason | 200 ok |
 | GET dashboard/ | None | 200 documents, ready, failed, questions, insufficient_evidence and recent_documents |
-| GET settings/ | None | 200 mode, model, embedding_model and limits |
+| GET settings/ | None | 200 mode, model, embedding_model, limits, documents_used and questions_today for the active workspace |
 
 A document includes id, title, created_at, active_version and latest_version. A version contains id, number, filename, size in bytes, checksum, status, error, created_at, progress and embedding_fingerprint. Poll until READY or FAILED. The previous active revision remains available during indexing.
 
@@ -65,3 +65,12 @@ For streaming, send `X-Answer-Stream: 1` on ask/. HTTP 200 carries newline-delim
 DRF errors generally contain error (text, list or field map) and request_id. Check HTTP 400 for validation or quota errors, 403 for session, CSRF or role failures, 404 for unavailable objects, 429 for throttling and 503 for unavailable services. Proxy errors such as 413 may return HTML.
 
 Health checks use GET /healthz and /readyz outside the API prefix. Internal FastAPI routes require a signed bearer context from Django. POST /internal/search/, /internal/ask/ and /internal/ask/stream/ accept the same question input. GET /internal/openapi.json provides the protected schema. Invalid service authorization returns 401 and request validation failures return 422.
+
+
+## Usage and request tracing
+
+The settings endpoint requires current workspace membership. Document usage counts documents across all processing states, with revisions grouped under one document. The daily counter counts accepted Ask requests, including streamed requests and provider failures, from midnight UTC. Search shares the per-user request throttle but does not consume the daily question quota.
+
+Each authenticated user shares 30 requests per minute across Ask and Search, and 30 per hour across new uploads, version uploads and indexing retries. Reading document status does not spend upload capacity. On HTTP 429 respect the Retry-After header. Cache-backed throttles can admit additional concurrent requests. The workspace limits use database transactions.
+
+Use the X-Request-ID returned by Django to match the request to its authenticated FastAPI operation in the service logs. The Django duration for streaming responses measures response setup only. The internal entry records admission to the operation, not completion.

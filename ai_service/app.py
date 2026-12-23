@@ -1,6 +1,9 @@
 # ruff: noqa: E402
+import json
+import logging
 import os
 from typing import Annotated
+from uuid import UUID, uuid4
 
 import django
 
@@ -8,7 +11,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.config.settings")
 django.setup()
 
 from django.db import close_old_connections, connection
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from ai_service.rag import answer_events, answer_question, citation, retrieve
@@ -24,10 +27,27 @@ app = FastAPI(
 )
 
 
-def context(authorization: Annotated[str | None, Header()] = None):
+logger = logging.getLogger("documind.intelligence")
+
+
+def context(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+    x_request_id: Annotated[UUID | None, Header()] = None,
+):
     close_old_connections()
     try:
-        return verify_context(authorization)
+        organization_id = verify_context(authorization)
+        logger.info(
+            json.dumps(
+                {
+                    "request_id": str(x_request_id or uuid4()),
+                    "organization_id": organization_id,
+                    "operation": request.scope["route"].name,
+                }
+            )
+        )
+        return organization_id
     finally:
         connection.close()
 

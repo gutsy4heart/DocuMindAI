@@ -62,11 +62,13 @@ def document_data(doc, detail=False):
     return data
 
 
-class Documents(APIView):
+class UploadAction(APIView):
     @property
     def throttle_scope(self):
         return "upload" if self.request.method == "POST" else None
 
+
+class Documents(UploadAction):
     def get(self, request):
         org = tenant(request)
         docs = library_documents(org)
@@ -99,9 +101,7 @@ class DocumentDetail(APIView):
         return Response(status=204)
 
 
-class Versions(APIView):
-    throttle_scope = "upload"
-
+class Versions(UploadAction):
     def post(self, request, document_id):
         org = tenant(request, ["owner", "editor"])
         doc = get_object_or_404(Document, pk=document_id, organization=org)
@@ -114,7 +114,7 @@ class Versions(APIView):
         )
 
 
-class Status(APIView):
+class Status(UploadAction):
     def get(self, request, document_id):
         doc = get_object_or_404(Document, pk=document_id, organization=tenant(request))
         return Response(document_data(doc, True))

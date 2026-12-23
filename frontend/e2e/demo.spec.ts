@@ -120,3 +120,16 @@ test('workspace upload limit applies to batches and new versions', async ({ page
   await expect(page.getByText('File exceeds the 1 KB upload limit.', { exact: true })).toBeVisible()
   expect(posts).toHaveLength(1)
 })
+
+test('settings show usage for the selected workspace', async ({ page }) => {
+  await page.goto('http://localhost:8080')
+  await page.getByRole('button', { name: 'Explore demo workspace' }).click()
+  await page.locator('nav a[href="#settings"]').click()
+  const response = await page.request.get('http://localhost:8080/api/v1/settings/')
+  expect(response.ok()).toBeTruthy()
+  const usage = await response.json()
+  const panel = page.locator('.settings-panel').filter({ hasText: 'Usage guardrails' })
+  await expect(panel).toContainText(`${usage.documents_used} / ${usage.max_documents}`)
+  await expect(panel).toContainText(`${usage.questions_today} / ${usage.max_questions_per_day}`)
+  await expect(panel).toContainText('midnight UTC')
+})

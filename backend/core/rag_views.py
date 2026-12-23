@@ -41,12 +41,23 @@ def validated_question(data):
         ) from exc
 
 
-def internal_call(path, user, org, body):
+def service_headers(request, org):
+    return {
+        "Authorization": "Bearer " + issue_context(request.user.pk, org.pk),
+        "X-Request-ID": request.request_id,
+    }
+
+
+def questions_today(org):
+    return org.questions.filter(created_at__date=timezone.now().date()).count()
+
+
+def internal_call(path, request, org, body):
     try:
         response = httpx.post(
             settings.AI_SERVICE_URL + path,
             json=body.model_dump(mode="json"),
-            headers={"Authorization": "Bearer " + issue_context(user.pk, org.pk)},
+            headers=service_headers(request, org),
             timeout=75,
         )
         response.raise_for_status()
@@ -85,10 +96,7 @@ class Ask(APIView):
         body = validated_question(request.data)
         with transaction.atomic():
             Organization.objects.select_for_update().get(pk=org.pk)
-            if (
-                org.questions.filter(created_at__date=timezone.now().date()).count()
-                >= settings.MAX_QUESTIONS_PER_DAY
-            ):
+            if questions_today(org) >= settings.MAX_QUESTIONS_PER_DAY:
                 raise ValidationError("Daily question limit reached for this organization.")
             question = Question.objects.create(
                 organization=org, user=request.user, text=body.question
@@ -100,9 +108,7 @@ class Ask(APIView):
                 headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
             )
         try:
-            result = AnswerData.model_validate(
-                internal_call("/internal/ask/", request.user, org, body)
-            )
+            result = AnswerData.model_validate(internal_call("/internal/ask/", request, org, body))
         except ContractError as exc:
             raise APIException("Invalid intelligence service response.") from exc
         return Response(self.save_answer(request, org, question, body, result), status=201)
@@ -122,7 +128,7 @@ class Ask(APIView):
                 "POST",
                 settings.AI_SERVICE_URL + "/internal/ask/stream/",
                 json=body.model_dump(mode="json"),
-                headers={"Authorization": "Bearer " + issue_context(request.user.pk, org.pk)},
+                headers=service_headers(request, org),
                 timeout=75,
             ) as response:
                 response.raise_for_status()
@@ -185,7 +191,7 @@ class Search(APIView):
     def post(self, request):
         org = tenant(request)
         return Response(
-            internal_call("/internal/search/", request.user, org, validated_question(request.data))
+            internal_call("/internal/search/", request, org, validated_question(request.data))
         )
 
 
@@ -244,6 +250,7 @@ class Dashboard(APIView):
 
 class Configuration(APIView):
     def get(self, request):
+        org = tenant(request)
         return Response(
             {
                 "mode": settings.AI_MODE,
@@ -252,6 +259,8 @@ class Configuration(APIView):
                 if settings.AI_MODE == "real"
                 else "hash-v1",
                 "max_upload_bytes": settings.MAX_UPLOAD_BYTES,
+                "documents_used": org.documents.count(),
+                "questions_today": questions_today(org),
                 "max_documents": settings.MAX_DOCUMENTS,
                 "max_questions_per_day": settings.MAX_QUESTIONS_PER_DAY,
                 "max_output_tokens": settings.MAX_OUTPUT_TOKENS,

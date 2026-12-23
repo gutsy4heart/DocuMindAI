@@ -125,15 +125,15 @@ Publishing and paid provider calls require explicit authorization.
 - [ ] 094. Render clickable evidence citations — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 095. Implement question history and feedback — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 096. Implement member administration — accepted when implemented and verified in the frontend checkpoint.
-- [ ] 097. Implement profile and settings pages — accepted when implemented and verified in the frontend checkpoint.
+- [x] 097. Implement profile and settings pages — accepted when implemented and verified in the frontend checkpoint.
 - [ ] 098. Refine responsive and accessible states — accepted when implemented and verified in the frontend checkpoint.
 
 ## security/reliability
 
-- [ ] 099. Apply authenticated action throttles — accepted when implemented and verified in the security/reliability checkpoint.
-- [ ] 100. Enforce demo usage quotas — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 099. Apply authenticated action throttles — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 100. Enforce demo usage quotas — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 101. Validate production security settings — accepted when implemented and verified in the security/reliability checkpoint.
-- [ ] 102. Add request correlation logs — accepted when implemented and verified in the security/reliability checkpoint.
+- [x] 102. Add request correlation logs — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 103. Protect private download headers — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 104. Bound decompression and parser work — accepted when implemented and verified in the security/reliability checkpoint.
 - [x] 105. Protect last owner and membership races — accepted when implemented and verified in the security/reliability checkpoint.

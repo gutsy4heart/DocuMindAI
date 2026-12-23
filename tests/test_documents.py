@@ -449,3 +449,15 @@ def test_provider_value_error_is_private(client):
     version.refresh_from_db()
     assert version.status == "FAILED"
     assert "private detail" not in version.error
+
+
+def test_retry_uses_upload_budget_but_status_polling_is_free(client, monkeypatch):
+    from rest_framework.throttling import ScopedRateThrottle
+
+    monkeypatch.setitem(ScopedRateThrottle.THROTTLE_RATES, "upload", "1/hour")
+    doc = upload_txt(client).json()
+    endpoint = f"/api/v1/documents/{doc['id']}/"
+    assert client.get(endpoint + "status/").status_code == 200
+    assert client.get("/api/v1/documents/").status_code == 200
+    assert client.post(endpoint + "status/").status_code == 429
+    assert client.post(endpoint + "versions/").status_code == 429

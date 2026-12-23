@@ -395,3 +395,65 @@ def test_public_retrieval_defaults_and_overrides(client, org, settings, route):
             body = service.call_args.args[-1]
             assert body.top_k == expected
             assert body.question == "annual leave"
+
+
+def test_search_correlates_service_logs_without_question(client, org, caplog):
+    import json
+    import logging
+
+    caplog.set_level(logging.INFO)
+    with TestClient(app) as service:
+
+        def forward(url, **kwargs):
+            return service.post("/internal/search/", json=kwargs["json"], headers=kwargs["headers"])
+
+        with patch("backend.core.rag_views.httpx.post", side_effect=forward):
+            response = client.post(
+                "/api/v1/search/", {"question": "private fixture"}, format="json"
+            )
+    assert response.status_code == 200
+    events = {
+        record.name: json.loads(record.message)
+        for record in caplog.records
+        if record.name in {"documind.requests", "documind.intelligence"}
+    }
+    assert events["documind.intelligence"]["operation"] == "search"
+    assert events["documind.requests"]["status"] == 200
+    for event in events.values():
+        assert event["organization_id"] == str(org.pk)
+        assert event["request_id"] == response["X-Request-ID"]
+    assert "private fixture" not in caplog.text
+    assert "Bearer " not in caplog.text
+
+
+def test_throttle_shares_ask_and_search_budget_without_blocking_reads(client, monkeypatch):
+    from rest_framework.throttling import ScopedRateThrottle
+
+    monkeypatch.setitem(ScopedRateThrottle.THROTTLE_RATES, "ask", "1/min")
+    with patch("backend.core.rag_views.internal_call", return_value={"results": []}) as call:
+        body = {"question": "annual leave"}
+        assert client.post("/api/v1/search/", body, format="json").status_code == 200
+        limited = client.post("/api/v1/ask/", body, format="json")
+        assert limited.status_code == 429
+        assert int(limited["Retry-After"]) > 0
+        assert limited.json()["request_id"] == limited["X-Request-ID"]
+        call.assert_called_once()
+    assert client.get("/api/v1/settings/").status_code == 200
+
+
+def test_usage_counts_only_selected_workspace_today(client, indexed, owner, org):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from backend.core.models import Question
+
+    previous = org.questions.create(user=owner, text="old")
+    Question.objects.filter(pk=previous.pk).update(created_at=timezone.now() - timedelta(days=1))
+    org.questions.create(user=owner, text="today")
+    Organization.objects.create(name="Other").questions.create(user=owner, text="other")
+    usage = client.get("/api/v1/settings/").json()
+    assert usage["documents_used"] == 1
+    assert usage["questions_today"] == 1
+    Membership.objects.filter(user=owner, organization=org).delete()
+    assert client.get("/api/v1/settings/").status_code == 403
