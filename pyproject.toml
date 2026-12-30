@@ -4,10 +4,10 @@ version = "0.1.0"
 description = "Tenant-isolated document intelligence with auditable citations"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "django>=5.2,<5.3", "djangorestframework>=3.16,<3.17",
+  "django>=5.2.20,<5.3", "djangorestframework>=3.18.2,<3.19",
   "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "gunicorn>=23,<24",
   "celery[redis]>=5.5,<6", "psycopg[binary]>=3.2,<4", "pgvector>=0.4,<0.5",
-  "pypdf>=6,<7", "python-docx>=1.2,<2", "openai>=2,<3",
+  "pypdf>=7.2,<8", "python-docx>=1.2,<2", "openai>=2,<3",
   "httpx>=0.28,<1", "pydantic>=2.11,<3", "dj-database-url>=3,<4",
 ]
 

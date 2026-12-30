@@ -1,7 +1,9 @@
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 
-from .models import Membership, Organization
+from .demo import permitted_memberships
+from .models import Citation, Document, DocumentGrant, Membership, Organization, Question
 
 
 def current_membership(request):
@@ -37,3 +39,41 @@ def org_member(request, organization_id, owner=False):
     ):
         raise PermissionDenied("Only owners can manage this organization.")
     return organization
+
+
+def accessible_documents(organization_id, user_id, *, write=False):
+    """Intersect live workspace role with document grants before selecting rows."""
+    members = permitted_memberships(Membership.objects).filter(
+        organization_id=organization_id, user_id=user_id, user__is_active=True
+    )
+    if write:
+        members = members.filter(role__in=["owner", "editor"])
+    grants = DocumentGrant.objects.filter(document_id=OuterRef("pk"), membership__in=members)
+    if write:
+        grants = grants.filter(can_write=True)
+    return Document.objects.filter(organization_id=organization_id).filter(
+        Exists(members.filter(role="owner"))
+        | (Q(restricted=False) & Exists(members))
+        | Exists(grants)
+    )
+
+
+def request_documents(request, *, write=False):
+    org = tenant(request, ["owner", "editor"] if write else None)
+    return accessible_documents(org.pk, request.user.pk, write=write)
+
+
+def visible_questions(org, user_id):
+    # Even a single hidden citation can be paraphrased throughout the answer.
+    hidden = Citation.objects.filter(answer__question_id=OuterRef("pk")).exclude(
+        chunk__version__document__in=accessible_documents(org.pk, user_id)
+    )
+    hidden_context = Document.objects.filter(generated_answers__question_id=OuterRef("pk")).exclude(
+        pk__in=accessible_documents(org.pk, user_id)
+    )
+    citations = Citation.objects.filter(answer__question_id=OuterRef("pk"))
+    return Question.objects.filter(organization=org).filter(
+        ~Exists(hidden),
+        ~Exists(hidden_context),
+        Q(answer__isnull=True) | Q(answer__insufficient_evidence=True) | Exists(citations),
+    )

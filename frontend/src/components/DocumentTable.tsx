@@ -34,7 +34,7 @@ export function DocumentTable({ documents, open }: { documents: Doc[]; open: (do
                     <strong>{doc.title}</strong>
                     <small>
                       {doc.latest_version?.filename.split('.').pop()?.toUpperCase()}
-                      <span>·</span>Version {doc.latest_version?.number}
+                      <span>·</span>Version {doc.latest_version?.number}{doc.restricted && ' · Restricted'}
                     </small>
                   </span>
                 </button>

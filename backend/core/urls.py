@@ -20,6 +20,7 @@ urlpatterns = [
 urlpatterns += [
     path("collections/", documents.Collections.as_view()),
     path("collections/<uuid:collection_id>/", documents.CollectionDetail.as_view()),
+    path("documents/<uuid:document_id>/access/", documents.DocumentAccess.as_view()),
     path("documents/", documents.Documents.as_view()),
     path("documents/<uuid:document_id>/", documents.DocumentDetail.as_view()),
     path("documents/<uuid:document_id>/versions/", documents.Versions.as_view()),

@@ -58,6 +58,8 @@ export type Version = {
   created_at: string
 }
 export type Doc = {
+  restricted: boolean
+  can_write?: boolean
   id: string
   title: string
   active_version: number | null

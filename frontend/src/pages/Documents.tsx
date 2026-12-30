@@ -12,6 +12,7 @@ import { DocumentDetail } from '../components/DocumentDetail'
 
 export function Documents({ org, maxBytes }: { maxBytes?: number; org: Org }) {
   const { data, error, refresh } = useLoad<Doc[]>('documents/', true),
+    [restricted, setRestricted] = useState(false),
     [filter, setFilter] = useState(''),
     [status, setStatus] = useState('all'),
     [selected, setSelected] = useState<Doc | null>(null),
@@ -31,10 +32,12 @@ export function Documents({ org, maxBytes }: { maxBytes?: number; org: Org }) {
     try {
       for (const file of Array.from(files)) {
         try {
+          const form = uploadForm(file, maxBytes)
+          if (restricted) form.set('restricted', 'true')
           const result = await api<Doc & { deduplicated: boolean }>(
             'documents/',
             'POST',
-            uploadForm(file, maxBytes),
+            form,
           )
           if (result.deduplicated) duplicates++
           else uploaded++
@@ -78,6 +81,13 @@ export function Documents({ org, maxBytes }: { maxBytes?: number; org: Org }) {
         Add, organize, and explore the information that matters.
       </PageTitle>
       <ErrorBox text={error || uploadError} />
+      {org.role === 'owner' && (
+        <p><label>
+          <input type="checkbox" checked={restricted} disabled={busy}
+            onChange={e => setRestricted(e.target.checked)} />
+          Limit new uploads to workspace owners
+        </label></p>
+      )}
       {notice && (
         <div className="notice" role="status">
           <Check size={16} />

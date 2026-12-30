@@ -38,8 +38,9 @@ Use the same CSRF header for PATCH and DELETE requests. UUIDs identify organizat
 | POST, PATCH or DELETE organizations/{id}/ | POST switches workspace, PATCH sets name | 200 id or updated name, 204 on deletion |
 | GET or POST organizations/{id}/members/ | POST existing account email and role | 200 member list or ok |
 | DELETE organizations/{id}/members/{user_id}/ | None | 204 |
-| GET or POST documents/ | GET optional q, POST multipart file | 200 list or 201 document, 200 for a duplicate |
+| GET or POST documents/ | GET optional q, POST multipart file and optional restricted flag | 200 list or 201 document, 200 for a duplicate |
 | GET or DELETE documents/{id}/ | None | 200 document with versions or 204 |
+| GET or PUT documents/{id}/access/ | Owners only, replace the complete grant list | 200 restricted and grants |
 | POST documents/{id}/versions/ | Multipart file | 201 document or 200 duplicate |
 | GET or POST documents/{id}/status/ | POST retries latest failed version | 200 document or queued status |
 | GET documents/{id}/versions/{number}/download/ | None | 200 private bytes, 503 on storage failure |
@@ -71,7 +72,7 @@ Health checks use GET /healthz and /readyz outside the API prefix. Internal Fast
 
 The session endpoint returns the current membership list. If the selected workspace was deleted or access was revoked, GET `auth/me/` selects the oldest remaining workspace by creation time or clears the selection when no memberships remain. A request for workspace data with a revoked selection is denied until the session selects an accessible workspace.
 
-Question history is shared within a workspace. Each entry uses the answer ID for feedback. The `my_feedback` field is true for helpful, false for unhelpful and null for unrated. Posting again replaces the caller's vote and optional reason. The API omits reasons from history. Dashboard `failed` counts documents whose latest revision failed. A document can be both ready and in need of attention when an earlier revision is still searchable.
+Question history is filtered by access to all recorded sources. Each entry uses the answer ID for feedback. The `my_feedback` field is true for helpful, false for unhelpful and null for unrated. Posting again replaces the caller's vote and optional reason. The API omits reasons from history. Dashboard `failed` counts documents whose latest revision failed. A document can be both ready and in need of attention when an earlier revision is still searchable.
 
 ## Usage and request tracing
 
@@ -80,3 +81,15 @@ The settings endpoint requires current workspace membership. Document usage coun
 Each authenticated user shares 30 requests per minute across Ask and Search, and 30 per hour across new uploads, version uploads and indexing retries. Reading document status does not spend upload capacity. On HTTP 429 respect the Retry-After header. Cache-backed throttles can admit additional concurrent requests. The workspace limits use database transactions.
 
 Use the X-Request-ID returned by Django to match the request to its authenticated FastAPI operation in the service logs. The Django duration for streaming responses measures response setup only. The internal entry records admission to the operation, not completion.
+
+## Document access
+
+The owner can send multipart field `restricted=true` on initial upload to make the document owner-only from creation. Omission preserves workspace sharing. Document responses include `restricted` and detail GET includes effective `can_write`.
+
+GET and PUT `documents/{id}/access/` use the same JSON shape. For example, this replacement grants read access to member user 12 and edit access to editor 24.
+
+```json
+{"restricted":true,"grants":[{"user_id":12,"can_write":false},{"user_id":24,"can_write":true}]}
+```
+
+Use an empty grants list with restricted true for owners only or false for workspace sharing. PUT replaces all grants atomically. Duplicate IDs, nonmembers, explicit owner grants and viewer write permissions return 400. Only owners can read or change this list. Inaccessible document URLs return 404 after workspace role checks. Removing access hides any answer that used the source. Deleting a document permanently removes linked questions, answers and feedback.

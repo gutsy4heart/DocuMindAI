@@ -200,3 +200,31 @@ test('mobile drawer closes when creating a workspace and on desktop resize', asy
   await expect(menu).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('owners can restrict an upload and share all versions later', async ({ page }) => {
+  const title = 'Restricted-' + crypto.randomUUID()
+  await page.goto('http://localhost:8080')
+  await page.getByRole('button', { name: 'Explore demo workspace' }).click()
+  await page.locator('nav a[href="#documents"]').click()
+  await page.getByLabel('Limit new uploads to workspace owners').check()
+  await page.getByLabel('Upload document file').setInputFiles({
+    name: title + '.txt', mimeType: 'text/plain', buffer: Buffer.from(title),
+  })
+  const row = page.getByRole('row').filter({ hasText: title })
+  const open = page.getByRole('button', { name: 'Open ' + title })
+  await expect(row).toContainText('Restricted')
+  try {
+    await open.click()
+    await page.getByText('Manage access · Restricted', { exact: true }).click()
+    await page.getByLabel('Restrict all versions').uncheck()
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Save access' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(row).not.toContainText('· Restricted')
+  } finally {
+    if (!(await page.getByRole('dialog').count())) await open.click()
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(row).toHaveCount(0)
+  }
+})

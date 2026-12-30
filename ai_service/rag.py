@@ -33,11 +33,11 @@ def citation(chunk):
     )
 
 
-def retrieve(organization_id, question, top_k=5, document_ids=None):
+def retrieve(organization_id, question, top_k=5, document_ids=None, *, user_id=None):
     provider = embedding_provider()
     # Tenant, publication state and provider fingerprint are constrained before ranking.
     base = (
-        active_chunks(organization_id, document_ids)
+        active_chunks(organization_id, document_ids, user_id=user_id)
         .defer("embedding")
         .filter(embedding_fingerprint=provider.fingerprint)
     )
@@ -97,18 +97,21 @@ def limit_context(items):
     return selected
 
 
-def answer_question(organization_id, question, top_k=5, document_ids=None):
-    return next(answer_events(organization_id, question, top_k, document_ids, stream=False))
+def answer_question(organization_id, question, top_k=5, document_ids=None, *, user_id=None):
+    return next(
+        answer_events(organization_id, question, top_k, document_ids, stream=False, user_id=user_id)
+    )
 
 
-def answer_events(organization_id, question, top_k, document_ids, *, stream=True):
+def answer_events(organization_id, question, top_k, document_ids, *, stream=True, user_id=None):
     start = time.monotonic()
-    chunks, degraded = retrieve(organization_id, question, top_k, document_ids)
+    chunks, degraded = retrieve(organization_id, question, top_k, document_ids, user_id=user_id)
     return generate_events(question, chunks, degraded, start, stream)
 
 
 def generate_events(question, chunks, degraded, start, stream):
     global _failures, _open_until
+    context_ids = [str(c.pk) for c in chunks]
     evidence = [{"chunk_id": str(c.pk), "text": c.text} for c in chunks]
     mode, model = "demo", "extractive-v1"
     if not chunks:
@@ -135,7 +138,7 @@ def generate_events(question, chunks, degraded, start, stream):
                     and time.monotonic() >= next_preview
                 ):
                     next_preview = time.monotonic() + 0.1
-                    yield generated
+                    yield generated.model_copy(update={"chunk_ids": context_ids})
             mode, model = "real", settings.OPENAI_MODEL
             with _lock:
                 _failures = 0
@@ -150,8 +153,9 @@ def generate_events(question, chunks, degraded, start, stream):
         generated = DemoResponder().answer(question, evidence)
     selected = [citation(c) for c in chunks if str(c.pk) in generated.chunk_ids]
     if stream and mode == "demo" and selected:
-        yield generated
+        yield generated.model_copy(update={"chunk_ids": context_ids})
     yield AnswerData(
+        context_ids=context_ids,
         answer=generated.answer,
         citations=selected,
         mode=mode,

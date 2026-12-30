@@ -44,6 +44,7 @@ class Membership(models.Model):
 
 
 class Document(models.Model):
+    restricted = models.BooleanField(default=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="documents"
@@ -57,6 +58,25 @@ class Document(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class DocumentGrant(models.Model):
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="grants")
+    membership = models.ForeignKey(Membership, on_delete=models.CASCADE)
+    can_write = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["document", "membership"], name="unique_document_grant")
+        ]
+
+
+class AuditEvent(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE)
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    action = models.CharField(max_length=40)
+    document_id = models.UUIDField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class DocumentCollection(models.Model):
@@ -150,6 +170,7 @@ class Question(models.Model):
 
 
 class Answer(models.Model):
+    sources = models.ManyToManyField(Document, related_name="generated_answers")
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     question = models.OneToOneField(Question, on_delete=models.CASCADE, related_name="answer")
     text = models.TextField()

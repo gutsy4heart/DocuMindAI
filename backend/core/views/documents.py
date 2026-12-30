@@ -10,8 +10,8 @@ from rest_framework.views import APIView
 from packages.processing import DOCUMENT_TYPES
 
 from ..documents import delete_document, dispatch, upload
-from ..models import Document, DocumentCollection, DocumentVersion
-from ..policy import current_membership, tenant
+from ..models import AuditEvent, DocumentCollection, DocumentGrant, DocumentVersion, Organization
+from ..policy import accessible_documents, current_membership, request_documents, tenant
 from ..storage import object_store
 
 
@@ -30,15 +30,17 @@ def version_data(v):
     }
 
 
-def library_documents(org):
+def library_documents(org, user_id):
     # Django applies the slice per document using a window over revision numbers.
     latest = (
         DocumentVersion.objects.filter(organization=org)
         .select_related("job")
         .order_by("-number")[:1]
     )
-    return org.documents.select_related("active_version").prefetch_related(
-        Prefetch("versions", queryset=latest, to_attr="latest_versions")
+    return (
+        accessible_documents(org.pk, user_id)
+        .select_related("active_version")
+        .prefetch_related(Prefetch("versions", queryset=latest, to_attr="latest_versions"))
     )
 
 
@@ -53,6 +55,7 @@ def document_data(doc, detail=False):
     data = {
         "id": str(doc.pk),
         "title": doc.title,
+        "restricted": doc.restricted,
         "created_at": doc.created_at,
         "active_version": doc.active_version.number if doc.active_version else None,
         "latest_version": version_data(latest) if latest else None,
@@ -71,7 +74,7 @@ class UploadAction(APIView):
 class Documents(UploadAction):
     def get(self, request):
         org = tenant(request)
-        docs = library_documents(org)
+        docs = library_documents(org, request.user.pk)
         query = request.query_params.get("q", "")[:200]
         if query:
             docs = docs.filter(title__icontains=query)
@@ -81,7 +84,14 @@ class Documents(UploadAction):
         org = tenant(request, ["owner", "editor"])
         if "file" not in request.FILES:
             raise ValidationError("Choose a file to upload.")
-        document, duplicate = upload(org, request.user, request.FILES["file"])
+        restricted = serializers.BooleanField().run_validation(
+            request.data.get("restricted", False)
+        )
+        if restricted:
+            tenant(request, ["owner"])
+        document, duplicate = upload(
+            org, request.user, request.FILES["file"], restricted=restricted
+        )
         return Response(
             {**document_data(document, True), "deduplicated": duplicate},
             status=200 if duplicate else 201,
@@ -90,21 +100,32 @@ class Documents(UploadAction):
 
 class DocumentDetail(APIView):
     def get(self, request, document_id):
-        doc = get_object_or_404(Document, pk=document_id, organization=tenant(request))
-        return Response(document_data(doc, True))
-
-    def delete(self, request, document_id):
-        doc = get_object_or_404(
-            Document, pk=document_id, organization=tenant(request, ["owner", "editor"])
+        doc = get_object_or_404(request_documents(request), pk=document_id)
+        can_write = (
+            accessible_documents(doc.organization_id, request.user.pk, write=True)
+            .filter(pk=doc.pk)
+            .exists()
         )
-        delete_document(doc)
+        return Response({**document_data(doc, True), "can_write": can_write})
+
+    @transaction.atomic
+    def delete(self, request, document_id):
+        org = tenant(request, ["owner", "editor"])
+        Organization.objects.select_for_update().get(pk=org.pk)
+        doc = get_object_or_404(
+            accessible_documents(org.pk, request.user.pk, write=True).select_for_update(),
+            pk=document_id,
+        )
+        delete_document(doc, actor=request.user)
         return Response(status=204)
 
 
 class Versions(UploadAction):
     def post(self, request, document_id):
         org = tenant(request, ["owner", "editor"])
-        doc = get_object_or_404(Document, pk=document_id, organization=org)
+        doc = get_object_or_404(
+            accessible_documents(org.pk, request.user.pk, write=True), pk=document_id
+        )
         if "file" not in request.FILES:
             raise ValidationError("Choose a file to upload.")
         doc, duplicate = upload(org, request.user, request.FILES["file"], doc)
@@ -116,12 +137,16 @@ class Versions(UploadAction):
 
 class Status(UploadAction):
     def get(self, request, document_id):
-        doc = get_object_or_404(Document, pk=document_id, organization=tenant(request))
+        doc = get_object_or_404(request_documents(request), pk=document_id)
         return Response(document_data(doc, True))
 
+    @transaction.atomic
     def post(self, request, document_id):
+        org = tenant(request, ["owner", "editor"])
+        Organization.objects.select_for_update().get(pk=org.pk)
         doc = get_object_or_404(
-            Document, pk=document_id, organization=tenant(request, ["owner", "editor"])
+            accessible_documents(org.pk, request.user.pk, write=True).select_for_update(),
+            pk=document_id,
         )
         with transaction.atomic():
             version = doc.versions.select_for_update().order_by("-number").first()
@@ -145,7 +170,7 @@ class Download(APIView):
         version = get_object_or_404(
             DocumentVersion,
             document_id=document_id,
-            document__organization=org,
+            document__in=accessible_documents(org.pk, request.user.pk),
             organization=org,
             number=number,
         )
@@ -161,6 +186,9 @@ class Download(APIView):
                 status=503,
                 headers={"Cache-Control": "private, no-store"},
             )
+        AuditEvent.objects.create(
+            organization=org, actor=request.user, action="version.download", document_id=document_id
+        )
         response = FileResponse(
             stream,
             content_type=DOCUMENT_TYPES.get(suffix, "application/octet-stream"),
@@ -191,9 +219,11 @@ def collection_data(collection):
 class Collections(APIView):
     def get(self, request):
         member = current_membership(request)
-        documents = Document.objects.filter(
-            organization=member.organization, active_version__isnull=False
-        ).only("id")
+        documents = (
+            accessible_documents(member.organization_id, member.user_id)
+            .filter(active_version__isnull=False)
+            .only("id")
+        )
         collections = DocumentCollection.objects.filter(membership=member).prefetch_related(
             Prefetch("documents", queryset=documents)
         )
@@ -207,7 +237,8 @@ class Collections(APIView):
         data = serializer.validated_data
         ids = set(data["document_ids"])
         documents = list(
-            Document.objects.select_for_update()
+            accessible_documents(member.organization_id, member.user_id)
+            .select_for_update()
             .filter(pk__in=ids, organization=member.organization, active_version__isnull=False)
             .order_by("pk")
         )
@@ -230,3 +261,68 @@ class CollectionDetail(APIView):
         )
         collection.delete()
         return Response(status=204)
+
+
+class GrantInput(serializers.Serializer):
+    user_id = serializers.IntegerField(min_value=1)
+    can_write = serializers.BooleanField()
+
+
+class AccessInput(serializers.Serializer):
+    restricted = serializers.BooleanField()
+    grants = GrantInput(many=True, max_length=500)
+
+
+class DocumentAccess(APIView):
+    def get(self, request, document_id):
+        org = tenant(request, ["owner"])
+        doc = get_object_or_404(org.documents, pk=document_id)
+        return Response(
+            {
+                "restricted": doc.restricted,
+                "grants": [
+                    {"user_id": grant.membership.user_id, "can_write": grant.can_write}
+                    for grant in doc.grants.filter(membership__organization=org).select_related(
+                        "membership"
+                    )
+                ],
+            }
+        )
+
+    @transaction.atomic
+    def put(self, request, document_id):
+        org = tenant(request, ["owner"])
+        Organization.objects.select_for_update().get(pk=org.pk)
+        tenant(request, ["owner"])
+        doc = get_object_or_404(org.documents.select_for_update(), pk=document_id)
+        serializer = AccessInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        grants = data["grants"]
+        members = {
+            m.user_id: m for m in org.memberships.filter(user_id__in=[g["user_id"] for g in grants])
+        }
+        if (grants and not data["restricted"]) or len(members) != len(grants):
+            raise ValidationError("Select distinct workspace members for restricted documents.")
+        for grant in grants:
+            role = members[grant["user_id"]].role
+            if role == "owner" or (grant["can_write"] and role != "editor"):
+                raise ValidationError("Access conflicts with the workspace role.")
+        doc.restricted = data["restricted"]
+        doc.save(update_fields=["restricted"])
+        doc.grants.all().delete()
+        DocumentGrant.objects.bulk_create(
+            [
+                DocumentGrant(
+                    document=doc, membership=members[g["user_id"]], can_write=g["can_write"]
+                )
+                for g in grants
+            ]
+        )
+        AuditEvent.objects.create(
+            organization=org,
+            actor=request.user,
+            action="access.restrict" if doc.restricted else "access.share",
+            document_id=doc.pk,
+        )
+        return Response(data)

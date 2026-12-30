@@ -37,8 +37,8 @@ A broker outage after commit leaves a durable queued job. Celery Beat scans stal
 
 ## Asking a question
 
-Django authenticates the session, loads the active membership and signs a short-lived service context. FastAPI verifies its age and signature and checks membership in the database. Keyword and vector queries share the same workspace, document selection, active version and embedding fingerprint filters. The demo responder quotes evidence. In real mode the OpenAI adapter receives the selected evidence. Django checks membership and returned chunk references before persisting the answer. Source downloads perform a fresh workspace check.
+Django authenticates the session, loads the active membership and signs a short-lived service context. FastAPI verifies its age and signature and checks membership in the database. Keyword and vector queries share the same workspace, live document permissions, document selection, active version and embedding fingerprint filters. The demo responder quotes evidence. In real mode the OpenAI adapter receives the selected evidence. Django checks membership and returned chunk references before persisting the answer. Source downloads perform a fresh document access check.
 
 ## Boundaries of this profile
 
-The browser connects through loopback Nginx. Database and Redis ports are bound to loopback for host-side tests. The FastAPI port is internal to Compose. Database row-level security, external storage adapters, per-document ACLs and a general integration outbox are pending. The demo credentials and local database role are intended for a single-user development machine.
+The browser connects through loopback Nginx. Database and Redis ports are bound to loopback for host-side tests. The FastAPI port is internal to Compose. Database row-level security, external storage adapters and a general integration outbox are pending. The demo credentials and local database role are intended for a single-user development machine.

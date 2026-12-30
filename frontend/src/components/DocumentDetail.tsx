@@ -6,6 +6,7 @@ import { bytes, date, err } from '../shared/format'
 import { useLoad } from '../shared/useLoad'
 import { Status, ErrorBox, Modal } from './common'
 
+import { DocumentAccess } from './DocumentAccess'
 import { uploadForm } from '../shared/upload'
 
 export function DocumentDetail({
@@ -77,7 +78,8 @@ export function DocumentDetail({
           </div>
         </div>
       ))}
-      {org.role !== 'viewer' && (
+      {org.role === 'owner' && <DocumentAccess id={document.id} orgId={org.id} saved={changed} />}
+      {data?.can_write && !error && (
         <div className="modal-actions">
           <label className="secondary file-label">
             Upload new version
@@ -109,7 +111,7 @@ export function DocumentDetail({
             className="danger"
             disabled={busy}
             onClick={() => {
-              if (confirm('Delete this document and all its versions?'))
+              if (confirm('Delete all versions and all questions and answers citing this document?'))
                 void action(async () => {
                   await api(`documents/${document.id}/`, 'DELETE')
                   changed()

@@ -22,6 +22,7 @@ class CitationData(BaseModel):
 
 
 class AnswerData(BaseModel):
+    context_ids: list[str] = Field(default_factory=list, max_length=10)
     answer: str
     citations: list[CitationData]
     mode: Literal["real", "demo"]

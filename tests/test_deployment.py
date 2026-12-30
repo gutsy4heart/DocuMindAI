@@ -70,3 +70,22 @@ def test_mode_change_blocks_existing_demo_identity(settings, org, debug, mode):
         verify_context(header)
     assert error.value.status_code == 401
     assert not can_index(org.pk, user.pk)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [(True, False, False), (False, True, False), (False, False, True), None, (False, False, False)],
+)
+def test_database_role_preflight(flags):
+    from unittest.mock import patch
+
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    with patch("backend.core.management.commands.check_runtime_role.connection") as database:
+        database.cursor.return_value.__enter__.return_value.fetchone.return_value = flags
+        if flags and not any(flags):
+            call_command("check_runtime_role")
+        else:
+            with pytest.raises(CommandError, match="Unsafe database role"):
+                call_command("check_runtime_role")

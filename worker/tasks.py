@@ -11,6 +11,7 @@ from openai import APIConnectionError, APITimeoutError, InternalServerError, Rat
 
 from backend.core.demo import permitted_memberships
 from backend.core.models import Document, DocumentChunk, DocumentVersion, IngestionJob, Membership
+from backend.core.policy import accessible_documents
 from backend.core.storage import object_store
 from packages.processing import DocumentError, chunk
 from packages.providers import DemoEmbedding, OpenAIEmbedding
@@ -38,7 +39,7 @@ def embedding_provider():
     return DemoEmbedding()
 
 
-def can_index(organization_id, user_id, *, lock=False):
+def can_index(organization_id, user_id, *, document_id=None, lock=False):
     members = permitted_memberships(Membership.objects).filter(
         organization_id=organization_id,
         user_id=user_id,
@@ -47,11 +48,20 @@ def can_index(organization_id, user_id, *, lock=False):
     )
     if lock:
         members = members.select_for_update()
-    return members.exists()
+    if not members.exists():
+        return False
+    return (
+        document_id is None
+        or accessible_documents(organization_id, user_id, write=True)
+        .filter(pk=document_id)
+        .exists()
+    )
 
 
 def may_index(version, job, *, lock=False):
-    if can_index(version.organization_id, job.requested_by_id, lock=lock):
+    if can_index(
+        version.organization_id, job.requested_by_id, document_id=version.document_id, lock=lock
+    ):
         return True
     DocumentVersion.objects.filter(pk=version.pk).update(
         status="FAILED", error="Indexing permission expired. An editor can retry this version."

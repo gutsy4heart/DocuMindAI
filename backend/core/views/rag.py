@@ -21,13 +21,14 @@ from packages.providers import ABSTENTION, GeneratedAnswer
 from ..evidence import active_chunks
 from ..models import (
     Answer,
+    AuditEvent,
     Citation,
     DocumentVersion,
     Feedback,
     Organization,
     Question,
 )
-from ..policy import tenant
+from ..policy import accessible_documents, tenant, visible_questions
 
 
 def validated_question(data):
@@ -92,6 +93,15 @@ def answer_data(answer):
     }
 
 
+def permitted_chunks(org, body, ids, user_id):
+    chunks = active_chunks(org.pk, body.document_ids, user_id=user_id)
+    try:
+        keys = [UUID(chunk_id) for chunk_id in ids]
+    except ValueError:
+        return chunks.none()
+    return chunks.filter(pk__in=keys)
+
+
 class Ask(APIView):
     throttle_scope = "ask"
 
@@ -102,6 +112,7 @@ class Ask(APIView):
             Organization.objects.select_for_update().get(pk=org.pk)
             if questions_today(org) >= settings.MAX_QUESTIONS_PER_DAY:
                 raise ValidationError("Daily question limit reached for this organization.")
+            AuditEvent.objects.create(organization=org, actor=request.user, action="ai.ask")
             question = Question.objects.create(
                 organization=org, user=request.user, text=body.question
             )
@@ -116,14 +127,6 @@ class Ask(APIView):
         except ContractError as exc:
             raise APIException("Invalid intelligence service response.") from exc
         return Response(self.save_answer(request, org, question, body, result), status=201)
-
-    def permitted_chunks(self, org, body, ids):
-        chunks = active_chunks(org.pk, body.document_ids)
-        try:
-            keys = [UUID(chunk_id) for chunk_id in ids]
-        except ValueError:
-            return chunks.none()
-        return chunks.filter(pk__in=keys)
 
     def stream(self, request, org, question, body):
         yield '{"status":"searching"}\n'
@@ -146,7 +149,9 @@ class Ask(APIView):
                     draft = GeneratedAnswer.model_validate(event)
                     tenant(request)
                     ids = set(draft.chunk_ids)
-                    if ids and self.permitted_chunks(org, body, ids).count() == len(ids):
+                    if ids and permitted_chunks(org, body, ids, request.user.pk).count() == len(
+                        ids
+                    ):
                         yield json.dumps({"draft": draft.answer}) + "\n"
         except (httpx.HTTPError, ValueError, APIException):
             pass
@@ -156,10 +161,13 @@ class Ask(APIView):
         with transaction.atomic():
             # Recheck access after the potentially slow provider call.
             tenant(request)
-            permitted = self.permitted_chunks(org, body, [c.chunk_id for c in result.citations])
+            Organization.objects.select_for_update().get(pk=org.pk)
+            ids = set(result.context_ids) | {c.chunk_id for c in result.citations}
+            permitted = permitted_chunks(org, body, ids, request.user.pk)
             by_id = {str(c.pk): c for c in permitted}
             if (
                 result.insufficient_evidence
+                or len(by_id) != len(ids)
                 or not result.citations
                 or any(
                     c.chunk_id not in by_id
@@ -180,6 +188,8 @@ class Ask(APIView):
                 insufficient_evidence=result.insufficient_evidence,
                 degraded=result.degraded,
             )
+            if result.citations:
+                answer.sources.add(*{c.version.document_id for c in by_id.values()})
             Citation.objects.bulk_create(
                 [
                     Citation(answer=answer, chunk=by_id[c.chunk_id], snippet=c.snippet)
@@ -194,8 +204,18 @@ class Search(APIView):
 
     def post(self, request):
         org = tenant(request)
+        from ai_service.rag import citation
+
+        body = validated_question(request.data)
+        AuditEvent.objects.create(organization=org, actor=request.user, action="ai.search")
+        result = internal_call("/internal/search/", request, org, body)
+        ids = [item["chunk_id"] for item in result["results"]]
+        allowed = {str(c.pk): c for c in permitted_chunks(org, body, ids, request.user.pk)}
         return Response(
-            internal_call("/internal/search/", request, org, validated_question(request.data))
+            {
+                "results": [citation(allowed[key]).model_dump() for key in ids if key in allowed],
+                "degraded": result.get("degraded", False),
+            }
         )
 
 
@@ -206,7 +226,8 @@ class History(APIView):
             answer_id=OuterRef("answer__pk"), user=request.user
         ).values("helpful")
         rows = (
-            org.questions.filter(answer__isnull=False)
+            visible_questions(org, request.user.pk)
+            .filter(answer__isnull=False)
             .select_related("answer")
             .annotate(my_feedback=Subquery(personal_vote[:1]))
             .prefetch_related(
@@ -242,7 +263,9 @@ class AnswerFeedback(APIView):
 
         data = Input(data=request.data)
         data.is_valid(raise_exception=True)
-        answer = get_object_or_404(Answer, pk=answer_id, question__organization=tenant(request))
+        answer = get_object_or_404(
+            Answer, pk=answer_id, question__in=visible_questions(tenant(request), request.user.pk)
+        )
         Feedback.objects.update_or_create(
             answer=answer, user=request.user, defaults=data.validated_data
         )
@@ -259,19 +282,23 @@ class Dashboard(APIView):
             .order_by("-number")
             .values("status")[:1]
         )
-        failed = org.documents.alias(latest_status=Subquery(latest_status)).filter(
+        docs = accessible_documents(org.pk, request.user.pk)
+        questions = visible_questions(org, request.user.pk)
+        failed = docs.alias(latest_status=Subquery(latest_status)).filter(
             latest_status=DocumentVersion.Status.FAILED
         )
         return Response(
             {
-                "documents": org.documents.count(),
-                "ready": org.documents.filter(active_version__isnull=False).count(),
+                "documents": docs.count(),
+                "ready": docs.filter(active_version__isnull=False).count(),
                 "failed": failed.count(),
-                "questions": org.questions.count(),
-                "insufficient_evidence": org.questions.filter(
+                "questions": questions.count(),
+                "insufficient_evidence": questions.filter(
                     answer__insufficient_evidence=True
                 ).count(),
-                "recent_documents": [document_data(d) for d in library_documents(org)[:5]],
+                "recent_documents": [
+                    document_data(d) for d in library_documents(org, request.user.pk)[:5]
+                ],
             }
         )
 
@@ -287,7 +314,7 @@ class Configuration(APIView):
                 if settings.AI_MODE == "real"
                 else "hash-v1",
                 "max_upload_bytes": settings.MAX_UPLOAD_BYTES,
-                "documents_used": org.documents.count(),
+                "documents_used": accessible_documents(org.pk, request.user.pk).count(),
                 "questions_today": questions_today(org),
                 "max_documents": settings.MAX_DOCUMENTS,
                 "max_questions_per_day": settings.MAX_QUESTIONS_PER_DAY,

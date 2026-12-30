@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import F
 
 from backend.core.models import Document, DocumentChunk, DocumentVersion
+from backend.core.policy import accessible_documents
 from worker.tasks import can_index, embedding_provider, ingestion_lock, read_passages
 
 
@@ -24,7 +25,7 @@ class Command(BaseCommand):
             raise CommandError("An active owner or editor of this organization is required.")
         versions = DocumentVersion.objects.filter(
             organization_id=org,
-            document__organization_id=org,
+            document__in=accessible_documents(org, user, write=True),
             document__active_version_id=F("pk"),
             status="READY",
         ).order_by("pk")
@@ -55,7 +56,7 @@ class Command(BaseCommand):
 
     def rebuild(self, version, provider, user):
         org = version.organization_id
-        if not can_index(org, user):
+        if not can_index(org, user, document_id=version.document_id):
             raise CommandError("Indexing permission expired.")
         try:
             passages = read_passages(version)
@@ -88,7 +89,7 @@ class Command(BaseCommand):
                 .exists()
             ):
                 raise CommandError("Active version changed during reindexing.")
-            if not can_index(org, user, lock=True):
+            if not can_index(org, user, document_id=version.document_id, lock=True):
                 raise CommandError("Indexing permission expired.")
             updated = DocumentVersion.objects.filter(
                 pk=version.pk,

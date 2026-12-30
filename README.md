@@ -5,6 +5,8 @@
   <img src="docs/documind.svg" width="100%" alt="DocuMind AI finds 28 September 2027 in a document and shows the same date in the answer">
 </picture>
 
+[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+
 # Find an answer in your documents
 
 **DocuMind AI** lets you ask a question about the files you and your team keep together. It shows the relevant words from the document and links to the exact version they came from.
@@ -31,7 +33,7 @@ You can check this example right here. [The first agreement](demo_data/Service%2
 | Returns | How long do customers have to return an unused item? | [30 days from delivery](demo_data/Returns%20Policy.txt) |
 | Contracts | Who should I send the notice to? | [The contract administrator](demo_data/Service%20Agreement%20v2.txt) |
 
-Search all your files or pick just the ones you need. You can save a group of files for next time. Your team can see the questions asked in the workspace. Your saved groups are personal.
+Search all your files or pick just the ones you need. You can save a group of files for next time. Workspace owners can restrict uploads and use **Manage access** in the document dialog. Team members see answers only when they have access to the recorded sources. Your saved groups are personal.
 
 ## Try it on your computer
 

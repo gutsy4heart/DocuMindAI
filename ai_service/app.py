@@ -15,7 +15,9 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from ai_service.rag import answer_events, answer_question, citation, retrieve
-from ai_service.security import verify_context
+from ai_service.security import verify_membership
+from backend.core.evidence import active_chunks
+from backend.core.models import Membership
 from packages.contracts import AnswerData, AskRequest
 
 app = FastAPI(
@@ -37,19 +39,37 @@ def context(
 ):
     close_old_connections()
     try:
-        organization_id = verify_context(authorization)
+        member = verify_membership(authorization)
         logger.info(
             json.dumps(
                 {
                     "request_id": str(x_request_id or uuid4()),
-                    "organization_id": organization_id,
+                    "organization_id": str(member.organization_id),
                     "operation": request.scope["route"].name,
                 }
             )
         )
-        return organization_id
+        return member
     finally:
         connection.close()
+
+
+def still_permitted(member, body, ids):
+    if not ids:
+        return True
+    allowed = active_chunks(member.organization_id, body.document_ids, user_id=member.user_id)
+    return allowed.filter(pk__in=ids).count() == len(set(ids))
+
+
+def checked_lines(member, body, events):
+    for event in events:
+        ids = event.context_ids if isinstance(event, AnswerData) else event.chunk_ids
+        try:
+            if not still_permitted(member, body, ids):
+                return
+        finally:
+            connection.close()
+        yield event.model_dump_json() + "\n"
 
 
 @app.get("/healthz")
@@ -70,34 +90,57 @@ def ready():
 
 
 @app.post("/internal/ask/", response_model=AnswerData)
-def ask(body: AskRequest, organization_id: Annotated[str, Depends(context)]):
+def ask(body: AskRequest, member: Annotated[Membership, Depends(context)]):
     try:
-        return answer_question(organization_id, body.question, body.top_k, body.document_ids)
+        result = answer_question(
+            member.organization_id,
+            body.question,
+            body.top_k,
+            body.document_ids,
+            user_id=member.user_id,
+        )
+        if not still_permitted(member, body, result.context_ids):
+            raise HTTPException(403, "Source access changed")
+        return result
     finally:
         connection.close()
 
 
 @app.post("/internal/search/")
-def search(body: AskRequest, organization_id: Annotated[str, Depends(context)]):
+def search(body: AskRequest, member: Annotated[Membership, Depends(context)]):
     try:
-        chunks, degraded = retrieve(organization_id, body.question, body.top_k, body.document_ids)
+        chunks, degraded = retrieve(
+            member.organization_id,
+            body.question,
+            body.top_k,
+            body.document_ids,
+            user_id=member.user_id,
+        )
+        if not still_permitted(member, body, [c.pk for c in chunks]):
+            raise HTTPException(403, "Source access changed")
         return {"results": [citation(c).model_dump() for c in chunks], "degraded": degraded}
     finally:
         connection.close()
 
 
 @app.get("/internal/openapi.json")
-def schema(organization_id: Annotated[str, Depends(context)]):
+def schema(member: Annotated[Membership, Depends(context)]):
     return app.openapi()
 
 
 @app.post("/internal/ask/stream/")
-def stream_ask(body: AskRequest, organization_id: Annotated[str, Depends(context)]):
+def stream_ask(body: AskRequest, member: Annotated[Membership, Depends(context)]):
     try:
-        events = answer_events(organization_id, body.question, body.top_k, body.document_ids)
+        events = answer_events(
+            member.organization_id,
+            body.question,
+            body.top_k,
+            body.document_ids,
+            user_id=member.user_id,
+        )
     finally:
         connection.close()
     return StreamingResponse(
-        (event.model_dump_json() + "\n" for event in events),
+        checked_lines(member, body, events),
         media_type="application/x-ndjson",
     )

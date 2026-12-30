@@ -16,7 +16,7 @@ def issue_context(user_id, organization_id):
     )
 
 
-def verify_context(authorization):
+def verify_membership(authorization):
     try:
         if not authorization or not authorization.startswith("Bearer "):
             raise ValueError("Missing context")
@@ -32,6 +32,10 @@ def verify_context(authorization):
         )
         if membership is None:
             raise ValueError("Membership revoked")
-        return str(membership.organization_id)
+        return membership
     except (signing.BadSignature, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired service context") from exc
+
+
+def verify_context(authorization):
+    return str(verify_membership(authorization).organization_id)
