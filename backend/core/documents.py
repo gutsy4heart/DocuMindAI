@@ -22,6 +22,7 @@ from .models import (
 )
 from .policy import accessible_documents
 from .storage import object_store
+from .tenancy import tenant_atomic, version_organization
 
 
 def dispatch(version_id):
@@ -31,9 +32,10 @@ def dispatch(version_id):
         ingest.apply_async(args=[str(version_id)], retry=False)
     except Exception:
         # Durable QUEUED row is an outbox; beat retries it even if Redis is temporarily down.
-        DocumentVersion.objects.filter(pk=version_id, status__in=["UPLOADED", "QUEUED"]).update(
-            error="Waiting for the processing queue. Automatic retry is scheduled."
-        )
+        with tenant_atomic(version_organization(version_id)):
+            DocumentVersion.objects.filter(pk=version_id, status__in=["UPLOADED", "QUEUED"]).update(
+                error="Waiting for the processing queue. Automatic retry is scheduled."
+            )
 
 
 def upload(organization, user, uploaded, document=None, *, restricted=False):
@@ -49,7 +51,7 @@ def upload(organization, user, uploaded, document=None, *, restricted=False):
     store = object_store()
     key = None
     try:
-        with transaction.atomic():
+        with tenant_atomic(organization.pk):
             Organization.objects.select_for_update().get(pk=organization.pk)
             roles = ["owner"] if restricted else ["owner", "editor"]
             if not Membership.objects.filter(

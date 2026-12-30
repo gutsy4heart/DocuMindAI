@@ -30,13 +30,13 @@ The application records actor, organization, action, timestamp and optional docu
 
 PostgreSQL retains versions, embeddings, questions, answers and feedback until deleted through the relevant cascade. Uploading a revision keeps older source files and historical citations. Removing membership revokes workspace access and deletes the member's saved collections.
 
-Document deletion through the API removes versions, jobs, chunks and entire questions, answers and votes linked through citations or recorded generation context. Older answers have only their surviving citations. Answers without citations are hidden unless marked as abstentions. Unlinked user-entered text and earlier backups can still contain excerpts. Organization deletion also removes its questions, answers, feedback and memberships. User accounts remain. There is no automatic expiry policy or backup purge mechanism.
+Document deletion through the API removes versions, jobs, chunks and entire questions, answers and votes linked through citations or recorded generation context. History and feedback hide non-abstaining answers if their source list or citations are missing. A surviving citation alone cannot reconstruct older generation context. Unlinked user-entered text and earlier backups can still contain excerpts. Organization deletion also removes its questions, answers, feedback and memberships. User accounts remain. There is no automatic expiry policy or backup purge mechanism.
 
 Django records pending file deletions in the database transaction and attempts removal after commit. If storage fails, the file can remain on disk. Celery Beat schedules cleanup every minute in batches of up to 100. Failed keys become eligible again after one minute. Monitor pending rows if a volume is unavailable. Stopping Compose preserves persistent volumes.
 
 ## Before deployment
 
-Provide distinct strong application and internal signing secrets, disable debug mode, restrict allowed hosts and trusted origins, and terminate HTTPS at a trusted proxy. Replace the development database credentials and restrict database and broker access. Review tenant isolation, retention, backup restoration, document scanning and operational alerts before handling sensitive files. PostgreSQL row-level security is still pending. Direct database access bypasses application checks.
+Provide distinct strong application and internal signing secrets, disable debug mode, restrict allowed hosts and trusted origins, and terminate HTTPS at a trusted proxy. Replace the development database credentials and restrict database and broker access. Review tenant isolation, retention, backup restoration, document scanning and operational alerts before handling sensitive files. PostgreSQL policies provide workspace isolation. The application enforces individual document grants.
 
 With `DOCUMIND_DEBUG=false`, set distinct random `SECRET_KEY` and `INTERNAL_SECRET` values (at least 50 and 32 characters respectively). Set `ALLOWED_HOSTS` to a comma-separated list of explicit hostnames. Leave `CSRF_TRUSTED_ORIGINS` empty for same-origin traffic or provide explicit HTTPS origins. Only a trusted gateway should set X-Forwarded-Proto. The local HTTP Compose proxy and development database credentials are unsuitable for deployment. Review HSTS subdomains and preload separately for the deployment domain.
 
@@ -44,6 +44,20 @@ Report suspected exposure privately to the maintainer. Include a request ID and 
 
 ### Database deployment check
 
-Run `uv run --frozen python backend/manage.py check_runtime_role` with each service's actual database credentials after migrations. Treat a failure as a deployment blocker. This checks superuser, BYPASSRLS and effective ownership of visible core tables. It does not prove that policies exist or test every possible role transition. The local Compose account fails this check by design. Never reuse it for a hosted instance.
+Run `uv run --frozen python backend/manage.py check_runtime_role` with each service's actual database credentials after migrations. Treat a failure as a deployment blocker. The check rejects elevated privileges, membership in a core table owner role and missing or inactive row security on workspace models. It cannot verify policy semantics. Run `make test-workspace` for direct SQL and browser checks. Never reuse the local demo credentials for a hosted instance.
 
 Run `sh scripts/scan.sh` with Docker to reproduce the CI scan for high and critical findings in locked application dependencies and secrets in the working tree. It needs network access to download the scanner image and vulnerability database. The scan does not cover Git history, local learning material or generated graphs.
+
+### Database trust boundary and upgrades
+
+The runtime login can set transaction-local workspace identifiers. RLS protects against an omitted workspace predicate in a trusted service. A compromised application or someone holding its database credentials could select another workspace. Keep credentials private and restrict SQL access. Document ACLs, owner actions and identity verification remain application responsibilities. The local demo shares an owner identity.
+
+For local upgrades use `make demo`. The migration service creates the local role if absent and grants access after applying migrations. In a hosted installation supply distinct migration and runtime credentials, provision grants independently and run the deployment check before enabling traffic. Only the schema owner should execute migrations. Stop traffic and workers before rolling back policies. Reversing 0009 and 0008 disables directory and content isolation. Restore compatible code and policies before reopening traffic.
+
+To review legacy records, run the following command with a workspace UUID and authorized database access.
+
+```sh
+docker compose exec -T backend python backend/manage.py audit_answer_sources --organization "$WORKSPACE_ID"
+```
+
+The output counts missing source lists, missing citations and the union of both groups. It excludes abstentions. The command does not print questions or answer text and makes no changes. Review retention requirements before deleting records. Existing backup copies have no automatic expiry or deletion replay.

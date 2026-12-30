@@ -18,6 +18,7 @@ from ai_service.rag import answer_events, answer_question, citation, retrieve
 from ai_service.security import verify_membership
 from backend.core.evidence import active_chunks
 from backend.core.models import Membership
+from backend.core.tenancy import tenant_atomic
 from packages.contracts import AnswerData, AskRequest
 
 app = FastAPI(
@@ -58,7 +59,8 @@ def still_permitted(member, body, ids):
     if not ids:
         return True
     allowed = active_chunks(member.organization_id, body.document_ids, user_id=member.user_id)
-    return allowed.filter(pk__in=ids).count() == len(set(ids))
+    with tenant_atomic(member.organization_id):
+        return allowed.filter(pk__in=ids).count() == len(set(ids))
 
 
 def checked_lines(member, body, events):

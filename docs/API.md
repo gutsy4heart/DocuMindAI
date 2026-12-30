@@ -72,7 +72,7 @@ Health checks use GET /healthz and /readyz outside the API prefix. Internal Fast
 
 The session endpoint returns the current membership list. If the selected workspace was deleted or access was revoked, GET `auth/me/` selects the oldest remaining workspace by creation time or clears the selection when no memberships remain. A request for workspace data with a revoked selection is denied until the session selects an accessible workspace.
 
-Question history is filtered by access to all recorded sources. Each entry uses the answer ID for feedback. The `my_feedback` field is true for helpful, false for unhelpful and null for unrated. Posting again replaces the caller's vote and optional reason. The API omits reasons from history. Dashboard `failed` counts documents whose latest revision failed. A document can be both ready and in need of attention when an earlier revision is still searchable.
+Question history is filtered by access to all recorded sources. Answers other than abstentions require both a recorded source set and at least one citation. Feedback follows the same visibility rules. Each entry uses the answer ID for feedback. The `my_feedback` field is true for helpful, false for unhelpful and null for unrated. Posting again replaces the caller's vote and optional reason. The API omits reasons from history. Dashboard `failed` counts documents whose latest revision failed. A document can be both ready and in need of attention when an earlier revision is still searchable.
 
 ## Usage and request tracing
 

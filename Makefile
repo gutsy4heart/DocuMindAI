@@ -2,6 +2,7 @@
 
 demo:
 	docker compose up -d --build --wait
+	docker compose exec -T backend python backend/manage.py check_runtime_role
 	$(MAKE) seed-demo
 
 seed-demo:

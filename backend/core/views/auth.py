@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from ..demo import DEMO_EMAIL, demo_enabled
 from ..models import Membership, Organization, User
 from ..policy import org_member
+from ..tenancy import WorkspaceView, tenant_atomic
 
 
 class Credentials(serializers.Serializer):
@@ -29,12 +30,13 @@ def profile(user):
 
 
 def organizations(user):
-    return [
-        {"id": str(m.organization_id), "name": m.organization.name, "role": m.role}
-        for m in user.memberships.select_related("organization").order_by(
-            "organization__created_at"
-        )
-    ]
+    with tenant_atomic(None, directory_user=user.pk):
+        return [
+            {"id": str(m.organization_id), "name": m.organization.name, "role": m.role}
+            for m in user.memberships.select_related("organization").order_by(
+                "organization__created_at"
+            )
+        ]
 
 
 class Csrf(APIView):
@@ -80,7 +82,8 @@ class Auth(APIView):
             if user is None:
                 raise ValidationError("Invalid email or password.")
         login(request, user)
-        membership = user.memberships.order_by("pk").first()
+        with tenant_atomic(None, directory_user=user.pk):
+            membership = user.memberships.order_by("pk").first()
         if membership:
             request.session["organization_id"] = str(membership.organization_id)
         return Response(
@@ -134,14 +137,15 @@ class Organizations(APIView):
 
         data = Name(data=request.data)
         data.is_valid(raise_exception=True)
-        with transaction.atomic():
-            org = Organization.objects.create(name=data.validated_data["name"])
+        org_id = uuid.uuid4()
+        with tenant_atomic(org_id):
+            org = Organization.objects.create(id=org_id, name=data.validated_data["name"])
             Membership.objects.create(organization=org, user=request.user, role="owner")
         request.session["organization_id"] = str(org.pk)
         return Response({"id": str(org.pk), "name": org.name, "role": "owner"}, status=201)
 
 
-class OrganizationDetail(APIView):
+class OrganizationDetail(WorkspaceView):
     def post(self, request, organization_id):
         org = org_member(request, organization_id)
         request.session["organization_id"] = str(org.pk)
@@ -166,7 +170,7 @@ class OrganizationDetail(APIView):
         return Response(status=204)
 
 
-class Members(APIView):
+class Members(WorkspaceView):
     def get(self, request, organization_id):
         org = org_member(request, organization_id)
         return Response(
@@ -200,7 +204,7 @@ class Members(APIView):
         return Response({"ok": True})
 
 
-class MemberDetail(APIView):
+class MemberDetail(WorkspaceView):
     def delete(self, request, organization_id, user_id):
         with transaction.atomic():
             org = org_member(request, organization_id, owner=True)

@@ -15,7 +15,7 @@ dependencies = [
 dev = ["pytest>=8,<10", "pytest-django>=4.11,<5", "pytest-cov>=6,<8", "ruff>=0.11,<1", "mypy>=1.15,<2", "reportlab>=4.4,<5"]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "backend.config.settings"
+DJANGO_SETTINGS_MODULE = "backend.config.test_settings"
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"

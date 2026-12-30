@@ -6,6 +6,7 @@ from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from pgvector.django import CosineDistance
 
 from backend.core.evidence import active_chunks
+from backend.core.tenancy import tenant_atomic
 from packages.contracts import AnswerData, CitationData
 from packages.providers import ABSTENTION, DemoResponder, GeneratedAnswer, OpenAIResponder
 from packages.search import DATE_PATTERN, asks_for_date, terms
@@ -44,27 +45,30 @@ def retrieve(organization_id, question, top_k=5, document_ids=None, *, user_id=N
     query_terms = terms(question)
     if settings.AI_MODE == "demo" and asks_for_date(query_terms):
         # A date can be printed without the literal word "date".
-        dated = base.filter(text__iregex=DATE_PATTERN).order_by("pk")
-        return limit_context(dated[: min(10, max(1, top_k))]), False
+        with tenant_atomic(organization_id):
+            dated = base.filter(text__iregex=DATE_PATTERN).order_by("pk")
+            return limit_context(dated[: min(10, max(1, top_k))]), False
     tokens = sorted(query_terms)[:30]
     if not tokens:
         return [], False
     query = SearchQuery(" | ".join(tokens), search_type="raw", config="english")
-    lexical = list(
-        base.alias(search=SearchVector("text", config="english"))
-        .filter(search=query)
-        .annotate(rank=SearchRank(SearchVector("text", config="english"), query))
-        .order_by("-rank", "pk")[:50]
-    )
+    with tenant_atomic(organization_id):
+        lexical = list(
+            base.alias(search=SearchVector("text", config="english"))
+            .filter(search=query)
+            .annotate(rank=SearchRank(SearchVector("text", config="english"), query))
+            .order_by("-rank", "pk")[:50]
+        )
     degraded = False
     semantic = []
     try:
         vector = provider.embed([question])[0]
-        semantic = list(
-            base.annotate(distance=CosineDistance("embedding", vector)).order_by("distance", "pk")[
-                :30
-            ]
-        )
+        with tenant_atomic(organization_id):
+            semantic = list(
+                base.annotate(distance=CosineDistance("embedding", vector)).order_by(
+                    "distance", "pk"
+                )[:30]
+            )
     except Exception:
         # Keyword-only retrieval uses the same fingerprint and active tenant scope.
         degraded = True

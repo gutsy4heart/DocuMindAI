@@ -3,7 +3,6 @@ from uuid import UUID
 
 import httpx
 from django.conf import settings
-from django.db import transaction
 from django.db.models import OuterRef, Prefetch, Subquery
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
@@ -29,6 +28,7 @@ from ..models import (
     Question,
 )
 from ..policy import accessible_documents, tenant, visible_questions
+from ..tenancy import WorkspaceView, tenant_atomic
 
 
 def validated_question(data):
@@ -106,9 +106,9 @@ class Ask(APIView):
     throttle_scope = "ask"
 
     def post(self, request):
-        org = tenant(request)
-        body = validated_question(request.data)
-        with transaction.atomic():
+        with tenant_atomic(request.session.get("organization_id")):
+            org = tenant(request)
+            body = validated_question(request.data)
             Organization.objects.select_for_update().get(pk=org.pk)
             if questions_today(org) >= settings.MAX_QUESTIONS_PER_DAY:
                 raise ValidationError("Daily question limit reached for this organization.")
@@ -147,18 +147,20 @@ class Ask(APIView):
                         yield json.dumps({"result": saved}) + "\n"
                         return
                     draft = GeneratedAnswer.model_validate(event)
-                    tenant(request)
                     ids = set(draft.chunk_ids)
-                    if ids and permitted_chunks(org, body, ids, request.user.pk).count() == len(
-                        ids
-                    ):
+                    with tenant_atomic(org.pk):
+                        tenant(request)
+                        allowed = ids and permitted_chunks(
+                            org, body, ids, request.user.pk
+                        ).count() == len(ids)
+                    if allowed:
                         yield json.dumps({"draft": draft.answer}) + "\n"
         except (httpx.HTTPError, ValueError, APIException):
             pass
         yield '{"error":"Answer interrupted. Please try again."}\n'
 
     def save_answer(self, request, org, question, body, result):
-        with transaction.atomic():
+        with tenant_atomic(org.pk):
             # Recheck access after the potentially slow provider call.
             tenant(request)
             Organization.objects.select_for_update().get(pk=org.pk)
@@ -196,21 +198,23 @@ class Ask(APIView):
                     for c in result.citations
                 ]
             )
-        return answer_data(answer)
+            return answer_data(answer)
 
 
 class Search(APIView):
     throttle_scope = "ask"
 
     def post(self, request):
-        org = tenant(request)
         from ai_service.rag import citation
 
-        body = validated_question(request.data)
-        AuditEvent.objects.create(organization=org, actor=request.user, action="ai.search")
+        with tenant_atomic(request.session.get("organization_id")):
+            org = tenant(request)
+            body = validated_question(request.data)
+            AuditEvent.objects.create(organization=org, actor=request.user, action="ai.search")
         result = internal_call("/internal/search/", request, org, body)
         ids = [item["chunk_id"] for item in result["results"]]
-        allowed = {str(c.pk): c for c in permitted_chunks(org, body, ids, request.user.pk)}
+        with tenant_atomic(org.pk):
+            allowed = {str(c.pk): c for c in permitted_chunks(org, body, ids, request.user.pk)}
         return Response(
             {
                 "results": [citation(allowed[key]).model_dump() for key in ids if key in allowed],
@@ -219,7 +223,7 @@ class Search(APIView):
         )
 
 
-class History(APIView):
+class History(WorkspaceView):
     def get(self, request):
         org = tenant(request)
         personal_vote = Feedback.objects.filter(
@@ -253,7 +257,7 @@ class History(APIView):
         )
 
 
-class AnswerFeedback(APIView):
+class AnswerFeedback(WorkspaceView):
     def post(self, request, answer_id):
         class Input(serializers.Serializer):
             helpful = serializers.BooleanField()
@@ -272,7 +276,7 @@ class AnswerFeedback(APIView):
         return Response({"ok": True})
 
 
-class Dashboard(APIView):
+class Dashboard(WorkspaceView):
     def get(self, request):
         org = tenant(request)
         from .documents import document_data, library_documents
@@ -303,7 +307,7 @@ class Dashboard(APIView):
         )
 
 
-class Configuration(APIView):
+class Configuration(WorkspaceView):
     def get(self, request):
         org = tenant(request)
         return Response(

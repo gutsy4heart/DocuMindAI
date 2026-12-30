@@ -1,11 +1,11 @@
 from uuid import UUID
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
 from django.db.models import F
 
 from backend.core.models import Document, DocumentChunk, DocumentVersion
 from backend.core.policy import accessible_documents
+from backend.core.tenancy import tenant_atomic
 from worker.tasks import can_index, embedding_provider, ingestion_lock, read_passages
 
 
@@ -21,8 +21,9 @@ class Command(BaseCommand):
 
     def handle(self, **options):
         org, user = options["organization"], options["user_id"]
-        if not can_index(org, user):
-            raise CommandError("An active owner or editor of this organization is required.")
+        with tenant_atomic(org):
+            if not can_index(org, user):
+                raise CommandError("An active owner or editor of this organization is required.")
         versions = DocumentVersion.objects.filter(
             organization_id=org,
             document__in=accessible_documents(org, user, write=True),
@@ -31,18 +32,22 @@ class Command(BaseCommand):
         ).order_by("pk")
         if options["document"]:
             versions = versions.filter(document_id=options["document"])
-            if not versions.exists():
-                raise CommandError("No active ready version in this organization.")
+            with tenant_atomic(org):
+                if not versions.exists():
+                    raise CommandError("No active ready version in this organization.")
         provider = embedding_provider()
         candidates = versions
         if not options["force"]:
             candidates = versions.exclude(embedding_fingerprint=provider.fingerprint)
         count = 0
-        for version_id in candidates.values_list("pk", flat=True).iterator():
+        with tenant_atomic(org):
+            version_ids = list(candidates.values_list("pk", flat=True))
+        for version_id in version_ids:
             with ingestion_lock(version_id) as acquired:
                 if not acquired:
                     raise CommandError(f"Version {version_id} is busy. Retry later.")
-                current = versions.filter(pk=version_id).first()
+                with tenant_atomic(org):
+                    current = versions.filter(pk=version_id).first()
                 if not current:
                     raise CommandError("Active version changed. Run the command again.")
                 if not options["force"] and current.embedding_fingerprint == provider.fingerprint:
@@ -56,11 +61,13 @@ class Command(BaseCommand):
 
     def rebuild(self, version, provider, user):
         org = version.organization_id
-        if not can_index(org, user, document_id=version.document_id):
-            raise CommandError("Indexing permission expired.")
+        with tenant_atomic(org):
+            if not can_index(org, user, document_id=version.document_id):
+                raise CommandError("Indexing permission expired.")
         try:
             passages = read_passages(version)
-            chunks = list(version.chunks.defer("embedding").order_by("chunk_index"))
+            with tenant_atomic(org):
+                chunks = list(version.chunks.defer("embedding").order_by("chunk_index"))
             if not passages or len(passages) != len(chunks):
                 raise CommandError("Chunk count changed. Existing citations must be preserved.")
             for i, (row, passage) in enumerate(zip(chunks, passages, strict=True)):
@@ -82,7 +89,7 @@ class Command(BaseCommand):
         except Exception as exc:
             raise CommandError(f"Cannot rebuild {version.pk} ({type(exc).__name__}).") from None
 
-        with transaction.atomic():
+        with tenant_atomic(org):
             if (
                 not Document.objects.select_for_update()
                 .filter(pk=version.document_id, organization_id=org, active_version=version)

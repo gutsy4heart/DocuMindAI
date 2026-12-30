@@ -68,12 +68,13 @@ def visible_questions(org, user_id):
     hidden = Citation.objects.filter(answer__question_id=OuterRef("pk")).exclude(
         chunk__version__document__in=accessible_documents(org.pk, user_id)
     )
-    hidden_context = Document.objects.filter(generated_answers__question_id=OuterRef("pk")).exclude(
-        pk__in=accessible_documents(org.pk, user_id)
-    )
+    context = Document.objects.filter(generated_answers__question_id=OuterRef("pk"))
+    hidden_context = context.exclude(pk__in=accessible_documents(org.pk, user_id))
     citations = Citation.objects.filter(answer__question_id=OuterRef("pk"))
     return Question.objects.filter(organization=org).filter(
         ~Exists(hidden),
         ~Exists(hidden_context),
-        Q(answer__isnull=True) | Q(answer__insufficient_evidence=True) | Exists(citations),
+        Q(answer__isnull=True)
+        | Q(answer__insufficient_evidence=True)
+        | (Exists(citations) & Exists(context)),
     )

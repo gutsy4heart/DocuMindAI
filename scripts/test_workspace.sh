@@ -31,5 +31,6 @@ cleanup() {
 }
 trap cleanup EXIT
 compose up -d --build --wait frontend
+compose exec -T backend python - < scripts/check_rls.py
 base_url="http://$(compose port frontend 80)"
 (cd frontend && WORKSPACE_URL="$base_url" npx playwright test --config workspace.config.ts)

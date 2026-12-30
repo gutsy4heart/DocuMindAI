@@ -1,11 +1,11 @@
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
 
 from backend.core.demo import DEMO_EMAIL, DEMO_USERNAME, demo_enabled
 from backend.core.documents import upload
 from backend.core.models import Membership, Organization, User
+from backend.core.tenancy import tenant_atomic
 
 DEMO_ORG = "cd758970-3201-4b09-9178-64bc288b214a"
 DEMO_PASSWORD = "Demo-DocuMind-2026!"
@@ -18,7 +18,7 @@ class Command(BaseCommand):
         if not demo_enabled():
             raise CommandError("Demo seeding requires debug and demo mode.")
 
-        with transaction.atomic():
+        with tenant_atomic(DEMO_ORG):
             user, created = User.objects.get_or_create(
                 username=DEMO_USERNAME,
                 defaults={"email": DEMO_EMAIL, "first_name": "Alex"},

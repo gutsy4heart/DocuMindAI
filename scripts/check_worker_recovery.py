@@ -26,7 +26,8 @@ def worker(pool="solo"):
             f"--pool={pool}",
             "--concurrency=2",
             "--without-mingle",
-        ]
+        ],
+        env={**os.environ, "DATABASE_URL": os.environ["TEST_WORKER_URL"]},
     ) as process:
         try:
             yield process

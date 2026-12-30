@@ -5,7 +5,6 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from packages.processing import DOCUMENT_TYPES
 
@@ -13,6 +12,7 @@ from ..documents import delete_document, dispatch, upload
 from ..models import AuditEvent, DocumentCollection, DocumentGrant, DocumentVersion, Organization
 from ..policy import accessible_documents, current_membership, request_documents, tenant
 from ..storage import object_store
+from ..tenancy import WorkspaceView
 
 
 def version_data(v):
@@ -65,7 +65,7 @@ def document_data(doc, detail=False):
     return data
 
 
-class UploadAction(APIView):
+class UploadAction(WorkspaceView):
     @property
     def throttle_scope(self):
         return "upload" if self.request.method == "POST" else None
@@ -98,7 +98,7 @@ class Documents(UploadAction):
         )
 
 
-class DocumentDetail(APIView):
+class DocumentDetail(WorkspaceView):
     def get(self, request, document_id):
         doc = get_object_or_404(request_documents(request), pk=document_id)
         can_write = (
@@ -164,7 +164,7 @@ class Status(UploadAction):
         return Response({"status": "QUEUED"})
 
 
-class Download(APIView):
+class Download(WorkspaceView):
     def get(self, request, document_id, number):
         org = tenant(request)
         version = get_object_or_404(
@@ -216,7 +216,7 @@ def collection_data(collection):
     }
 
 
-class Collections(APIView):
+class Collections(WorkspaceView):
     def get(self, request):
         member = current_membership(request)
         documents = (
@@ -254,7 +254,7 @@ class Collections(APIView):
         return Response(collection_data(collection), status=201)
 
 
-class CollectionDetail(APIView):
+class CollectionDetail(WorkspaceView):
     def delete(self, request, collection_id):
         collection = get_object_or_404(
             DocumentCollection, membership=current_membership(request), pk=collection_id
@@ -273,7 +273,7 @@ class AccessInput(serializers.Serializer):
     grants = GrantInput(many=True, max_length=500)
 
 
-class DocumentAccess(APIView):
+class DocumentAccess(WorkspaceView):
     def get(self, request, document_id):
         org = tenant(request, ["owner"])
         doc = get_object_or_404(org.documents, pk=document_id)

@@ -142,3 +142,30 @@ def test_delete_purges_answer_even_when_only_context_used(client, doc, org, owne
         "ai.ask",
         "document.delete",
     }
+
+
+def test_incomplete_context_hidden_without_deleting_legacy_data(client, doc, org, owner):
+    import json
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    result = answer_question(org.pk, "annual leave", user_id=owner.pk).model_dump()
+    with patch("backend.core.views.rag.internal_call", return_value=result):
+        response = client.post("/api/v1/ask/", ASK, format="json")
+    answer = Question.objects.get().answer
+    assert response.status_code == 201 and answer.citations.exists()
+    answer.sources.clear()
+    assert client.get("/api/v1/questions/").json() == []
+    assert (
+        client.post(f"/api/v1/answers/{answer.pk}/feedback/", {"helpful": True}).status_code == 404
+    )
+    output = StringIO()
+    call_command("audit_answer_sources", organization=org.pk, stdout=output)
+    assert json.loads(output.getvalue()) == {
+        "missing_context": 1,
+        "missing_citations": 0,
+        "hidden_incomplete": 1,
+    }
+    answer.refresh_from_db()
+    assert answer.citations.exists() and answer.text == result["answer"]

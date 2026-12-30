@@ -5,7 +5,7 @@ x-app: &app
     - path: .env
       required: false
   environment: &env
-    DATABASE_URL: postgresql://documind:dev-password@db:5432/documind
+    DATABASE_URL: postgresql://documind_runtime:local-runtime-only@db:5432/documind
     REDIS_URL: redis://redis:6379/0
     AI_SERVICE_URL: http://ai:8001
     MEDIA_ROOT: /app/media
@@ -41,7 +41,11 @@ services:
   migrate:
     <<: *app
     build: .
-    command: ["python", "backend/manage.py", "migrate", "--noinput"]
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql://documind:dev-password@db:5432/documind
+      DEMO_DB_RUNTIME_PASSWORD: local-runtime-only
+    command: ["sh", "-ec", "python backend/manage.py migrate --noinput && python backend/manage.py provision_demo_role"]
   backend:
     <<: *app
     pull_policy: never

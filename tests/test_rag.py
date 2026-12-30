@@ -480,7 +480,8 @@ def test_history_returns_only_personal_vote_and_batches_sources(
     assert client.post(endpoint, {"helpful": True}).status_code == 200
     assert client.post(endpoint, {"helpful": False, "reason": "own note"}).status_code == 200
     # Session, user, membership, questions with personal votes, and all citations.
-    with django_assert_num_queries(5):
+    # BEGIN, transaction-local workspace setting and COMMIT.
+    with django_assert_num_queries(8):
         history = client.get("/api/v1/questions/")
     rows = history.json()
     assert len(rows) == 3

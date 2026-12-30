@@ -61,7 +61,7 @@ TEMPLATES = [
 ]
 DATABASES = {
     "default": dj_database_url.parse(
-        os.getenv("DATABASE_URL", "postgresql://documind:dev-password@localhost:55432/documind"),
+        os.getenv("DATABASE_URL", "postgresql://documind_runtime:local-runtime-only@localhost:55432/documind"),
         conn_max_age=60,
     )
 }

@@ -74,7 +74,7 @@ def test_mode_change_blocks_existing_demo_identity(settings, org, debug, mode):
 
 @pytest.mark.parametrize(
     "flags",
-    [(True, False, False), (False, True, False), (False, False, True), None, (False, False, False)],
+    [None, (False,) * 7, *(tuple(i == n for i in range(7)) for n in range(7))],
 )
 def test_database_role_preflight(flags):
     from unittest.mock import patch

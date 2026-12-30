@@ -33,7 +33,7 @@ jobs:
           uv run --frozen mypy
           uv run --frozen python backend/manage.py check
           docker compose up -d --wait db redis
-          uv run --frozen python backend/manage.py makemigrations --check --dry-run
+          uv run --frozen python backend/manage.py makemigrations --settings=backend.config.test_settings --check --dry-run
           uv run --frozen pytest --cov=backend.core --cov=packages --cov=ai_service --cov=worker
       - name: Verify the seeded application
         run: make demo

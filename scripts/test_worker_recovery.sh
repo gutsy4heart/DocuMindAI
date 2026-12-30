@@ -14,6 +14,7 @@ services:
     env_file: !reset []
     environment:
       AI_MODE: demo
+      TEST_WORKER_URL: postgresql://documind_runtime:local-runtime-only@db:5432/documind
 EOF
 compose() {
     docker compose -p "$project" -f docker-compose.yml -f "$override" "$@"

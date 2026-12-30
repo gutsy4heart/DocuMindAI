@@ -41,4 +41,15 @@ Django authenticates the session, loads the active membership and signs a short-
 
 ## Boundaries of this profile
 
-The browser connects through loopback Nginx. Database and Redis ports are bound to loopback for host-side tests. The FastAPI port is internal to Compose. Database row-level security, external storage adapters and a general integration outbox are pending. The demo credentials and local database role are intended for a single-user development machine.
+The browser connects through loopback Nginx. Database and Redis ports are bound to loopback for host-side tests. The FastAPI port is internal to Compose. External storage adapters and a general integration outbox are pending. The demo credentials and local database role are intended for a single-user development machine.
+
+## Workspace row security
+
+The migration service owns the schema. Django, FastAPI, Celery and the scheduler use the unprivileged Compose login. Migrations 0008 and 0009 enable PostgreSQL row policies for workspace data, including the collection and answer join tables. Child rows are scoped through their parents. The policies cover reads and writes. The application additionally checks current membership and grants.
+
+- `tenant_atomic` sets the workspace UUID with transaction-local scope. A nested savepoint restores its parent scope and cannot switch workspaces. Empty scope returns no workspace rows.
+- Before selecting a workspace, login and the organization list set a directory user ID. Only that user's membership rows and corresponding organizations are readable. Workspace creation reserves a UUID before inserting the organization and first owner.
+- Django uses the session workspace for document requests. Organization management uses the URL workspace and verifies membership before taking action. AI requests and streams open short transactions for retrieval, draft checks and final persistence. A provider call or stream yield does not hold the workspace transaction open.
+- A Celery message carries only a version UUID. The owner function `documind_version_org` resolves its workspace. Recovery uses `documind_stale_orgs` and claims stale jobs per workspace with the existing 100-job limit. Both functions have a fixed search path and public execution is revoked. The worker checks current write permission before processing and again before publication.
+
+User accounts, Django sessions and global operational tables are outside workspace RLS. These include pending file deletions that must survive the removal of a workspace. See [the security boundary](../SECURITY.md).

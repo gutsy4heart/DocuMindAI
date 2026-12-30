@@ -21,8 +21,9 @@ The dates and checks in [the baseline](docs/BASELINE.md) refer to local runs. Mi
 - [x] Scope library, downloads, duplicate handling, versions, collections, indexing, retrieval, history and votes.
 - [x] Record access changes, uploads, downloads, deletion and AI requests. Purge linked answers on document deletion.
 - [x] Scan dependencies and secrets in CI.
-- [ ] Separate PostgreSQL migration and application roles. Implement transaction-local tenant scope for Django, FastAPI, streaming and workers. Test missing context, connection reuse, forged identifiers and direct SQL across organizations.
-- [ ] Review legacy answers whose complete evidence cannot be reconstructed. Set audit and backup retention periods and rehearse restores with deletion records.
+- [x] Separate PostgreSQL migration and application roles. Implement transaction-local tenant scope for Django, FastAPI, streaming and workers. Test missing context, connection reuse, forged identifiers and direct SQL across organizations.
+- [x] Count legacy answers missing context and hide them without deleting records.
+- [ ] Set audit and backup retention periods and rehearse restores with deletion records.
 - [ ] Require independent review of tenant isolation before handling private data. Keep the public demo synthetic.
 
 ## Delivery
